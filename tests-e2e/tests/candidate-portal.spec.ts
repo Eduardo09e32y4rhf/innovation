@@ -132,7 +132,7 @@ async function setupAssessments(page: Page) {
 }
 
 for (const width of [360, 1280]) test(`avaliação salva, retoma, conclui e revoga compartilhamento em ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 900 }); await setupAssessments(page); await page.goto(\`/carreira/avaliacoes?jobId=\${jobs[0].id}\`);
+  await page.setViewportSize({ width, height: 900 }); await setupAssessments(page); await page.goto('/carreira/avaliacoes?jobId=' + jobs[0].id);
   await expect(page.getByText('Obrigatórias concluídas: 0 de 3')).toBeVisible();
   await page.getByRole('button', { name: 'Começar: Português', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Concluir avaliação' })).toBeDisabled();
@@ -155,7 +155,7 @@ for (const width of [360, 1280]) test(`avaliação salva, retoma, conclui e revo
 });
 
 test('conflito de gravação mantém as respostas na tela e permite reabrir versão salva', async ({ page }) => {
-  await setupAssessments(page); await page.goto(\`/carreira/avaliacoes?jobId=\${jobs[0].id}\`);
+  await setupAssessments(page); await page.goto('/carreira/avaliacoes?jobId=' + jobs[0].id);
   await page.getByRole('button', { name: 'Começar: Matemática', exact: true }).click();
   await page.getByRole('radio').first().check();
   await page.route('**/api/candidate-portal/assessments/MATH', route => route.fulfill({ status: 409, json: { message: 'Outra aba atualizou esta avaliação.' } }));
@@ -167,7 +167,7 @@ test('conflito de gravação mantém as respostas na tela e permite reabrir vers
 });
 
 test('redação exige texto suficiente e exibe critérios de revisão humana', async ({ page }) => {
-  await setupAssessments(page); await page.goto(\`/carreira/avaliacoes?jobId=\${jobs[0].id}\`);
+  await setupAssessments(page); await page.goto('/carreira/avaliacoes?jobId=' + jobs[0].id);
   await page.getByRole('button', { name: 'Começar: Redação', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Concluir avaliação' })).toBeDisabled();
   await page.getByLabel('Sua redação').fill('Uma equipe pode conversar com clareza para resolver problemas. '.repeat(20));
