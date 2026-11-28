@@ -1284,7 +1284,7 @@ model AuditLog {
 
 /// Campaigns of prospect invitation messages sent by the commercial team.
 model EmailCampaign {
-  id          String                @id @default(uuid()) @db.Uuid
+  id          String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdById String                @db.Uuid
   subject     String
   bodyText    String                @db.Text
@@ -1296,7 +1296,7 @@ model EmailCampaign {
 }
 
 model EmailRecipient {
-  id             String               @id @default(uuid()) @db.Uuid
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   campaignId     String               @db.Uuid
   campaign       EmailCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   email          String
@@ -1314,7 +1314,7 @@ model EmailRecipient {
 }
 
 model TrialInvite {
-  id               String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email            String    @unique
   lastInviteSentAt DateTime?
   activatedAt      DateTime?
@@ -1324,7 +1324,7 @@ model TrialInvite {
 }
 
 model PlatformNotice {
-  id          String             @id @default(uuid()) @db.Uuid
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title       String
   body        String             @db.Text
   type        PlatformNoticeType @default(FEATURE)
@@ -1334,7 +1334,7 @@ model PlatformNotice {
 }
 
 model PlatformNoticeRead {
-  id         String         @id @default(uuid()) @db.Uuid
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noticeId   String         @db.Uuid
   notice     PlatformNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
   tenantId   String         @db.Uuid
@@ -4071,7 +4071,7 @@ model CandidatePortalAssessment {
 }
 
 model CandidateSavedJob {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId String   @db.Uuid
   jobId     String   @db.Uuid
   savedAt   DateTime @default(now())
@@ -4084,7 +4084,7 @@ model CandidateSavedJob {
 }
 
 model CandidateMissionLog {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId   String   @db.Uuid
   missionKey  String
   xpEarned    Int

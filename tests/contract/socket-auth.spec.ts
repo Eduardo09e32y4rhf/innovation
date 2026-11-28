@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 import { createServer, Server as HttpServer } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { JwtService } from '../../apps/api/node_modules/@nestjs/jwt';
+import { JwtService } from '@nestjs/jwt';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { RedisIoAdapter } from '../../apps/api/src/common/adapters/redis-io.adapter';
 import { CommunicationGateway } from '../../apps/api/src/modules/communication/realtime/communication.gateway';
