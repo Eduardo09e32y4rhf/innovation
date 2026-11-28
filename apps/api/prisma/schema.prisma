@@ -1830,6 +1830,7 @@ model Application {
   @@unique([companyId, candidateId, jobId])
   @@index([companyId])
   @@index([companyId, jobId, stageId])
+  @@index([companyId, jobId, matchingFit])
 }
 
 model FinancialTransaction {
