@@ -8,7 +8,7 @@ import { CandidateAdminService, MAX_INVITES_PER_DAY, TalentPoolService } from '.
 const account = (over: Record<string, unknown> = {}) => ({
   id: 'a1', email: 'camila@x.com', name: 'Camila Souza', cpf: '52998224725', phone: '11999999999', street: 'Rua Secreta', streetNumber: '10', city: 'Osasco', state: 'SP', neighborhood: 'Centro',
   birthDate: new Date(Date.UTC(1990, 0, 1)), profession: 'Contadora', skills: ['SPED', 'Excel'], education: [{ level: 'Superior', status: 'Completo', course: 'Ciências Contábeis', school: 'X' }],
-  hasDriverLicense: true, driverLicenseCategory: 'B', resumeKey: 'k', passwordHash: 'scrypt$aa$bb', talentPoolConsentAt: new Date(), updatedAt: new Date(), createdAt: new Date(), lastLoginAt: null, lockedUntil: null, ...over,
+  hasDriverLicense: true, driverLicenseCategory: ['B'], resumeKey: 'k', passwordHash: 'scrypt$aa$bb', talentPoolConsentAt: new Date(), updatedAt: new Date(), createdAt: new Date(), lastLoginAt: null, lockedUntil: null, ...over,
 });
 
 function build(rows: any[] = [account()], extra: Record<string, any> = {}) {
@@ -17,7 +17,7 @@ function build(rows: any[] = [account()], extra: Record<string, any> = {}) {
     candidate: { findMany: vi.fn(async () => []) },
     candidateInvite: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0), findUnique: vi.fn(async () => null), create: vi.fn(async () => ({ id: 'inv1' })) },
     candidateProfileView: { create: vi.fn(async () => ({})) },
-    job: { findFirst: vi.fn(async () => ({ id: 'j1', title: 'Analista', company: { name: 'Prosolution' } })) },
+    job: { findFirst: vi.fn(async () => ({ id: '11111111-1111-4111-8111-111111111111', title: 'Analista', company: { name: 'Prosolution' } })) },
     ...extra,
   };
   const mail: any = { send: vi.fn(async () => ({ sent: true })) };
@@ -47,9 +47,10 @@ describe('banco de talentos (RH)', () => {
   });
   it('convite: exige vaga aberta da própria empresa, registra o acesso e manda e-mail sem expor contato', async () => {
     const { svc, prisma, mail } = build();
-    const result = await svc.invite('c1', 'u1', 'a1', { jobId: 'j1', message: ' Venha conversar ' });
-    expect(prisma.job.findFirst.mock.calls[0][0].where).toMatchObject({ id: 'j1', companyId: 'c1', status: 'OPEN', isInternal: false });
-    expect(prisma.candidateInvite.create.mock.calls[0][0].data).toMatchObject({ accountId: 'a1', companyId: 'c1', jobId: 'j1', message: 'Venha conversar' });
+    const jobId = '11111111-1111-4111-8111-111111111111';
+    const result = await svc.invite('c1', 'u1', 'a1', { jobId, message: ' Venha conversar ' });
+    expect(prisma.job.findFirst.mock.calls[0][0].where).toMatchObject({ id: jobId, companyId: 'c1', status: 'OPEN', isInternal: false });
+    expect(prisma.candidateInvite.create.mock.calls[0][0].data).toMatchObject({ accountId: 'a1', companyId: 'c1', jobId, message: 'Venha conversar' });
     expect(prisma.candidateProfileView.create.mock.calls[0][0].data.kind).toBe('INVITE');
     expect(mail.send.mock.calls[0][0]).toBe('camila@x.com');
     expect(result).toEqual({ id: 'inv1', emailSent: true });

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 // `nginx -t` nao pode rodar na sessao de desenvolvimento (sem nginx e sem daemon Docker): ver docs/DEPLOY-VPS.md.
 const RAIZ = join(__dirname, '../..');
 const conf = readFileSync(join(RAIZ, 'infra/nginx-innovation.conf'), 'utf8');
-const semComentarios = conf.split('\n').map((l) => l.replace(/(^|\s)#.*$/, '')).join('\n');
+const semComentarios = conf.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, '')).join('\n');
 
 /** Corpo do bloco `location ... {` cujo cabecalho contem `head`. */
 function block(head: string): string {

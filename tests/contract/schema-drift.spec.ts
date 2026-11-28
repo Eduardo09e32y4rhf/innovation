@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 // INF-12: check-schema-drift.sh. Banco real da VPS NAO e acessivel aqui: o docker e simulado por stub.
 const script = readFileSync(resolve('scripts/deploy/check-schema-drift.sh'), 'utf8');
 const update = readFileSync(resolve('scripts/deploy/vps-update.sh'), 'utf8');
+const HAS_BASH = spawnSync('bash', ['--version'], { stdio: 'ignore' }).status === 0;
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
@@ -36,20 +37,20 @@ describe('check-schema-drift.sh', () => {
     expect(script).toMatch(/exec -T[^\n]* api /);
     expect(script).not.toMatch(/migrate (deploy|resolve|dev|reset)|db push|db execute/);
   });
-  it('vazio (so comentario) retorna 0', () => {
+  it.skipIf(!HAS_BASH)('vazio (so comentario) retorna 0', () => {
     const r = run('-- This is an empty migration.\n');
     expect(r.status).toBe(0);
     expect(r.stdout).toContain('sem drift');
   });
-  it('ignora a tabela _manual_migrations (nao existe no schema.prisma por desenho)', () => {
+  it.skipIf(!HAS_BASH)('ignora a tabela _manual_migrations (nao existe no schema.prisma por desenho)', () => {
     expect(run('-- DropTable\nDROP TABLE "_manual_migrations";\n').status).toBe(0);
   });
-  it('qualquer outra diferenca retorna 1 e mostra o SQL', () => {
+  it.skipIf(!HAS_BASH)('qualquer outra diferenca retorna 1 e mostra o SQL', () => {
     const r = run('-- AlterTable\nALTER TABLE "User" ADD COLUMN "x" TEXT;\n');
     expect(r.status).toBe(1);
     expect(r.stdout + r.stderr).toContain('ALTER TABLE "User" ADD COLUMN "x" TEXT;');
   });
-  it('falha do prisma (ex.: sem rede/CLI) retorna 2, nunca "sem drift"', () => {
+  it.skipIf(!HAS_BASH)('falha do prisma (ex.: sem rede/CLI) retorna 2, nunca "sem drift"', () => {
     const r = run('', 1);
     expect(r.status).toBe(2);
     expect(r.stdout).not.toContain('sem drift');

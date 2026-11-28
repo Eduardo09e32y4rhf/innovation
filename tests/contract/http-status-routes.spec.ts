@@ -20,6 +20,7 @@ const EXPECT_200 = [
   'POST /jobs/applications/:id/slot-offers/:offerId/cancel', 'POST /jobs/offers/:offerId/approve', 'POST /jobs/offers/:offerId/return',
   'POST /jobs/offers/:offerId/send', 'POST /jobs/offers/:offerId/cancel', 'POST /jobs/applications/:id/assessments/:inviteId/cancel',
   'POST /public/recruitment/assessment/:token/start', 'POST /public/recruitment/assessment/:token/submit',
+  'POST /commercial/email/preview', 'POST /careers/jobs/:id/match/simulate',
   'POST /job-workflow/jobs/:id/decide', 'POST /jobs/applications/:id/hire', 'POST /jobs/applications/:id/forward',
   'POST /management/sst/aso/:id/complete', 'POST /promotions/:id/cancel', 'POST /promotions/apply-due', 'POST /proposals/:id/send',
   'POST /payroll/termination/simulate', 'POST /schedules/assign/preview',

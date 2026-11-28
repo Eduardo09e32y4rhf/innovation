@@ -203,7 +203,7 @@ describe('QA · acesso ao painel (criar, vincular, desvincular, em lote)', () =>
     const { service, repository } = makeService({ findById: vi.fn().mockResolvedValue(employee({ id: 'e1' })) } as never);
     const result = await service.createAccess(COMPANY_A, actor('RH'), 'e1', { email: '  NOVO@X.com ', role: 'FUNCIONARIO' });
     expect(result).toMatchObject({ success: true, email: 'novo@x.com', role: 'FUNCIONARIO' });
-    expect(result.temporaryPassword).toMatch(TEMP_PASSWORD);
+    expect(result).not.toHaveProperty('temporaryPassword');
     expect(repository.createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'USER_CREATED', companyId: COMPANY_A }));
   });
 

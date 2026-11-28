@@ -1,5 +1,5 @@
-import { outboundFetch, TIMEOUT_PUBLIC_LOOKUP_MS } from '../../common/http/outbound';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { NominatimService, type NominatimRequestOptions } from '../../common/geocoding/nominatim.service';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Logger, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import type { JwtUser } from '../../common/types/auth.types';
 import { ManualTimeTrackDto } from './dto/manual-time-track.dto';
 import { RegisterTimeDto } from './dto/register-time.dto';
@@ -14,6 +14,10 @@ import { getDistanceInMeters } from '../../common/utils/geo.utils';
 import { saoPauloDayOfWeek, toDateOnly } from '../../common/utils/date.utils';
 import { TimeZoneService } from '../../common/services/timezone.service';
 import { assertTimePeriodOpen } from './period-lock';
+
+interface ReverseGeocodeOptions extends NominatimRequestOptions {
+  includePostcode?: boolean;
+}
 
 const REASON_LABEL: Record<string, string> = {
   ajuste_erro_marcacao: 'AJUSTE - ERRO MARCAÇÃO',
@@ -41,34 +45,34 @@ export class TimeTrackService implements OnApplicationBootstrap {
     private readonly timeCalcRules: TimeCalculationRulesService,
     private readonly prisma: PrismaService,
     private readonly tzService: TimeZoneService,
+    @Optional() private readonly nominatim?: NominatimService,
   ) {}
 
   private readonly PUNCH_LOCK_TTL = 8;
 
-  private async getStreetName(latitude: number, longitude: number): Promise<string | null> {
+  private async getStreetName(latitude: number, longitude: number, options: ReverseGeocodeOptions = {}): Promise<string | null> {
     try {
-      const res = await outboundFetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`, {
-        headers: {
-          'User-Agent': 'InnovationRHConnect/1.0'
-        }
-      }, { timeoutMs: TIMEOUT_PUBLIC_LOOKUP_MS });
-      if (res.ok) {
-        const data = await res.json() as any;
-        const addr = data.address;
-        if (addr) {
-           const road = addr.road || addr.pedestrian || addr.street || '';
-           const suburb = addr.suburb || addr.neighbourhood || addr.city_district || '';
-           const city = addr.city || addr.town || addr.village || '';
-           const postcode = addr.postcode || '';
-           const parts = [road, suburb, city, postcode].filter(Boolean);
-           if (parts.length > 0) return parts.join(' - ');
-        }
-        return data.display_name || null;
+      const { includePostcode = true, ...requestOptions } = options;
+      const data = await this.nominatim?.reverse(latitude, longitude, { timeoutMs: 5_000, queueWaitMs: 500, ...requestOptions });
+      const addr = data?.address;
+      if (addr) {
+        const road = addr.road || addr.pedestrian || addr.street || '';
+        const suburb = addr.suburb || addr.neighbourhood || addr.city_district || '';
+        const city = addr.city || addr.town || addr.village || '';
+        const postcode = includePostcode ? addr.postcode || '' : '';
+        const parts = [road, suburb, city, postcode].filter(Boolean);
+        if (parts.length > 0) return parts.join(' - ');
       }
+      return data?.display_name || null;
     } catch (e) {
       this.logger.error(`Nominatim Geocoding error: ${String(e)}`);
     }
     return null;
+  }
+
+  /** Usado pelo registro de ponto para compartilhar fila, cache e limite do Nominatim. */
+  reverseGeocode(latitude: number, longitude: number, options: ReverseGeocodeOptions = {}): Promise<string | null> {
+    return this.getStreetName(latitude, longitude, options);
   }
   private readonly logger = new Logger(TimeTrackService.name);
 

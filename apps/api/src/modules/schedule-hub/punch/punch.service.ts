@@ -1,4 +1,3 @@
-import { outboundFetch } from '../../../common/http/outbound';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../../database/prisma.service';
@@ -47,23 +46,6 @@ export class PunchService {
       return [{ id: null, name: company.name ?? 'Sede', latitude: company.latitude, longitude: company.longitude, radiusMeters: company.radiusTolerance || 150 }];
     }
     return [];
-  }
-
-  private async reverseGeocode(latitude: number, longitude: number): Promise<string | null> {
-    try {
-      const response = await outboundFetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}&zoom=18&addressdetails=1`,
-        { headers: { 'User-Agent': 'InnovationRHConnect/1.0' }, },
-        { timeoutMs: 2500 },
-      );
-      if (!response.ok) return null;
-      const data = (await response.json()) as any;
-      const a = data.address ?? {};
-      const parts = [a.road || a.pedestrian || a.street, a.suburb || a.neighbourhood, a.city || a.town || a.village].filter(Boolean);
-      return parts.length ? parts.join(' - ') : data.display_name ?? null;
-    } catch {
-      return null;
-    }
   }
 
   /** Comprovante em PDF de uma batida. Cada funcionario so obtem os proprios comprovantes. */
@@ -184,7 +166,9 @@ export class PunchService {
       flags.push('FORA_DA_CERCA');
     }
 
-    const address = hasLocation ? await this.reverseGeocode(dto.latitude!, dto.longitude!) : null;
+    const address = hasLocation
+      ? await this.timeTrack.reverseGeocode(dto.latitude!, dto.longitude!, { timeoutMs: 2_500, queueWaitMs: 500, includePostcode: false })
+      : null;
     const ctx: RegisterContext = {
       geo: { outOfFence, address, reason: outOfFence ? `Ponto fora do local permitido (${describeDistance(verdict.distanceMeters ?? 0)})${justification ? `: ${justification}` : ''}` : undefined },
     };

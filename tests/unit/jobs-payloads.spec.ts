@@ -17,7 +17,7 @@ describe('envio de perguntas e critérios da vaga', () => {
 
   it('critério também vai só com id, nome e peso', () => {
     const payload = criterionPayload({ id: 'c1', jobId: 'j1', position: 2, name: ' Experiência ', weight: 3 } as any);
-    expect(payload).toEqual({ id: 'c1', name: 'Experiência', weight: 3 });
+    expect(payload).toEqual({ id: 'c1', name: 'Experiência', weight: 3, kind: 'SKILL', value: null, isMandatory: true });
   });
 });
 

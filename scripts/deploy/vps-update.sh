@@ -15,11 +15,12 @@ flock -n 9 || { echo 'Outro deploy está em andamento. Acompanhe: tail -f storag
 
 [ -f .env ] || { echo 'Falta .env de produção.'; exit 1; }
 git fetch origin main
+MAIN_SHA="$(git rev-parse FETCH_HEAD)"
 if [[ "$TARGET" =~ ^[0-9a-f]{40}$ ]]; then
-  git merge-base --is-ancestor "$TARGET" origin/main || { echo 'SHA não pertence à main.'; exit 1; }
+  git merge-base --is-ancestor "$TARGET" "$MAIN_SHA" || { echo 'SHA não pertence à main.'; exit 1; }
 else
   [ "$TARGET" = main ] || { echo 'Use main ou um SHA completo da main.'; exit 1; }
-  TARGET="$(git rev-parse origin/main)"
+  TARGET="$MAIN_SHA"
 fi
 # A VPS é só destino de deploy: alterações locais em arquivos versionados são guardadas, não bloqueiam o deploy.
 if ! git diff --quiet || ! git diff --cached --quiet; then

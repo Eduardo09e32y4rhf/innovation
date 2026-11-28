@@ -101,6 +101,10 @@ describe('API-01 regressao: throw new Error em codigo alcancavel por rota', () =
     'modules/finance/itf-barcode.ts': { count: 1, why: 'utilitario de PDF; entrada vem do provedor' },
     'modules/finance/asaas-webhook.processor.ts': { count: 3, why: 'processor Bull: o throw faz a fila reprocessar (nao e resposta HTTP)' },
     'modules/finance/mercadopago-payment-sync.service.ts': { count: 1, why: 'sincronizacao em fila/cron' },
+    'modules/commercial-email/commercial-email.processor.ts': { count: 2, why: 'worker Bull: o throw ativa retentativas; nao e resposta HTTP' },
+    'modules/commercial-email/commercial-email.service.ts': { count: 2, why: 'validacao interna da assinatura; o catch converte em Unauthorized' },
+    'modules/jobs/candidate-assessments.service.ts': { count: 2, why: 'falha no envio de e-mail capturada pelo fluxo de candidatura' },
+    'modules/jobs/candidate-question-bank.ts': { count: 2, why: 'invariante de dados e validacao executadas durante inicializacao' },
   };
   function walk(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {

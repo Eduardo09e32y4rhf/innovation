@@ -111,11 +111,14 @@ describe('redirecionamentos permanentes das URLs antigas da Plataforma', async (
   it('todos são permanentes', () => expect(rules.every((rule) => rule.permanent === true)).toBe(true));
 
   it('todo destino aponta para uma página que existe', () => {
-    const app = join(__dirname, '../../../apps/web/app/[tenant]/dashboard');
+    const app = join(__dirname, '../../../apps/web/app');
     for (const rule of rules) {
-      const path = rule.destination.split('?')[0].replace('/:tenant/dashboard', '');
+      const rawPath = rule.destination.split('?')[0];
+      const dashboardPath = rawPath.startsWith('/:tenant/dashboard') ? rawPath.replace('/:tenant/dashboard', '') : null;
+      const root = dashboardPath === null ? app : join(app, '[tenant]', 'dashboard');
+      const path = dashboardPath ?? rawPath;
       const dir = path.split('/').filter(Boolean).map((part) => (part.startsWith(':') ? '[companyId]' : part)).join('/');
-      expect(existsSync(join(app, dir, 'page.tsx')), `${rule.source} -> ${rule.destination}`).toBe(true);
+      expect(existsSync(join(root, dir, 'page.tsx')), `${rule.source} -> ${rule.destination}`).toBe(true);
     }
   });
 

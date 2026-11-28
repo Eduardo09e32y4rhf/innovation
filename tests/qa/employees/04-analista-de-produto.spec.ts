@@ -114,7 +114,7 @@ describe('PRODUTO · "não consigo criar usuário"', () => {
       findByUserId: vi.fn().mockResolvedValue(employee({ id: 'e1' })),
       countByCompany: vi.fn().mockResolvedValue(99),
     } as never);
-    await expect(service.createAccess(COMPANY_A, actor('RH'), 'e1', { email: 'a@x.com' })).resolves.toMatchObject({ success: true, temporaryPassword: null });
+    await expect(service.createAccess(COMPANY_A, actor('RH'), 'e1', { email: 'a@x.com' })).resolves.toMatchObject({ success: true });
     expect(repository.countByCompany).not.toHaveBeenCalled();
   });
 

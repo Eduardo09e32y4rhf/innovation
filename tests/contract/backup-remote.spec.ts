@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const RAIZ = join(__dirname, '../..');
 const ler = (p: string) => readFileSync(join(RAIZ, p), 'utf8');
+const HAS_BASH = spawnSync('bash', ['--version'], { stdio: 'ignore' }).status === 0;
 
 describe('backup remoto cifrado', () => {
   const lib = ler('scripts/backup/remote-lib.sh');
@@ -28,7 +29,7 @@ describe('backup remoto cifrado', () => {
     expect(backup).not.toMatch(/remote_s3_upload "\$FILE"/);
   });
 
-  it('sem passphrase, require_config falha; com tudo, passa', () => {
+  it.skipIf(!HAS_BASH)('sem passphrase, require_config falha; com tudo, passa', () => {
     const rodar = (env: Record<string, string>) =>
       spawnSync('bash', ['-c', `. ${join(RAIZ, 'scripts/backup/remote-lib.sh')}; remote_s3_require_config`], {
         env: { PATH: process.env.PATH ?? '', ...env }, encoding: 'utf8',
@@ -40,7 +41,7 @@ describe('backup remoto cifrado', () => {
     expect(rodar({ ...base, BACKUP_ENCRYPTION_PASSPHRASE: 'curta' }).status).not.toBe(0);
   });
 
-  it('scripts têm sintaxe bash válida', () => {
+  it.skipIf(!HAS_BASH)('scripts têm sintaxe bash válida', () => {
     for (const f of ['backup.sh', 'remote-lib.sh', 'restore-check.sh']) {
       expect(() => execFileSync('bash', ['-n', join(RAIZ, 'scripts/backup', f)])).not.toThrow();
     }

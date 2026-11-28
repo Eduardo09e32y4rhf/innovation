@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { IsArray, IsOptional, IsString, MaxLength } from 'class-validator';
 import { PrismaService } from '../../database/prisma.service';
 import { CandidateAuthGuard } from './candidate-account.guard';
@@ -44,5 +44,6 @@ export class CareerMatchController {
   match(@Param('id', ParseUUIDPipe) id: string, @Req() req: any) { return this.result(id, req.candidateAccount); }
 
   @Post(':id/match/simulate')
+  @HttpCode(HttpStatus.OK)
   simulate(@Param('id', ParseUUIDPipe) id: string, @Req() req: any, @Body() dto: SimulateMatchDto) { return this.result(id, req.candidateAccount, dto); }
 }

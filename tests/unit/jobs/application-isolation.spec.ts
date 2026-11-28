@@ -129,7 +129,7 @@ describe('Public application isolation', () => {
     expect(applicationCreate?.consentAt).toBeInstanceOf(Date);
   });
 
-  it('moves a knocked-out candidate straight to the rejected stage when the HR rule says REJECT', async () => {
+  it('keeps a knocked-out application for HR review instead of rejecting it automatically', async () => {
     const stages = [
       { id: 'stage-applied', kind: 'APPLIED', name: 'Inscritos' },
       { id: 'stage-rejected', kind: 'REJECTED', name: 'Reprovado' },
@@ -157,8 +157,14 @@ describe('Public application isolation', () => {
       { key: 'k', name: 'k.pdf', type: 'application/pdf', size: 1 },
       { answers: [{ questionId: 'q1', value: 'Não' }], score: 0, knockedOut: true, knockoutReason: 'Resposta fora do critério', rejectOnKnockout: true });
 
-    expect(applicationCreate).toMatchObject({ status: 'REJECTED', stageId: 'stage-rejected', knockedOut: true, rejectionReason: 'Resposta fora do critério' });
-    expect(tx.candidate.updateMany).toHaveBeenCalledWith({ where: { id: 'candidate-9', status: { not: 'HIRED' } }, data: { status: 'REJECTED' } });
+    expect(applicationCreate).toMatchObject({
+      status: 'APPLIED',
+      stageId: 'stage-applied',
+      knockedOut: true,
+      knockoutReason: 'Resposta fora do critério',
+      rejectionReason: null,
+    });
+    expect(tx.candidate.updateMany).not.toHaveBeenCalled();
   });
 
   it('uses company, candidate and job together when checking duplicate applications', async () => {
@@ -188,6 +194,7 @@ describe('Public application isolation', () => {
       'job-1',
       { email: 'candidate@example.test' },
       { key: 'unused', name: 'unused.pdf', type: 'application/pdf', size: 1 },
+      { answers: [], score: null, knockedOut: false, knockoutReason: null, rejectOnKnockout: false },
     );
 
     expect(findDuplicate).toHaveBeenCalledWith({

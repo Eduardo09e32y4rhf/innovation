@@ -4,6 +4,8 @@ import OpenAI from 'openai';
 import { AiGuardrailsService } from './ai-guardrails.service';
 import { AiUsageService } from './ai-usage.service';
 
+const OPENAI_REQUEST_TIMEOUT_MS = 15_000;
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
@@ -25,7 +27,7 @@ export class AiService {
 
     if (apiKey && apiKey.trim().length > 0 && enabledEnv.toLowerCase() === 'true') {
       try {
-        this.openai = new OpenAI({ apiKey: apiKey.trim() });
+        this.openai = new OpenAI({ apiKey: apiKey.trim(), timeout: OPENAI_REQUEST_TIMEOUT_MS, maxRetries: 1 });
         this.isEnabled = true;
         this.logger.log('Módulo OpenAI inicializado com sucesso no backend.');
       } catch (err) {
@@ -115,7 +117,7 @@ export class AiService {
           },
           temperature: 0.2,
         },
-        { timeout: 15000 }, // 15s timeout
+        { timeout: OPENAI_REQUEST_TIMEOUT_MS },
       );
 
       const choice = response.choices[0];

@@ -69,12 +69,13 @@ describe('INF-11: images.yml (builds claude/** compartilham o namespace do GHCR 
 
 describe('DEP-05: verificacao de vulnerabilidades no CI', () => {
   const ci = wf('ci.yml');
-  it('job npm audit --omit=dev --audit-level=high, nao bloqueante e fora do ci-ok', () => {
+  it('job npm audit --omit=dev --audit-level=moderate bloqueia o ci-ok', () => {
     const job = ci.jobs['npm-audit'];
-    expect(job['continue-on-error']).toBe(true);
-    expect(JSON.stringify(job.steps)).toContain('npm audit --omit=dev --audit-level=high');
-    expect(ci.jobs['ci-ok'].needs).not.toContain('npm-audit');
-    expect(ci.jobs['ci-ok'].needs).not.toContain('dependency-review');
+    expect(job['continue-on-error']).toBeUndefined();
+    expect(JSON.stringify(job.steps)).toContain('npm audit --omit=dev --audit-level=moderate');
+    expect(ci.jobs['ci-ok'].needs).toContain('npm-audit');
+    expect(ci.jobs['ci-ok'].needs).toContain('dependency-review');
+    expect(text('ci.yml')).toContain('result === "skipped" && !isPullRequest');
   });
   it('Dependency Review so em pull_request, fixado por SHA', () => {
     const job = ci.jobs['dependency-review'];

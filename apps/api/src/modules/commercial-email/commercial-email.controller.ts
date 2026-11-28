@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Query, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, RawBodyRequest, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -13,7 +13,7 @@ import { CommercialEmailService } from './commercial-email.service';
 export class CommercialEmailController {
   constructor(private readonly service: CommercialEmailService) {}
 
-  @Post('preview') @UseGuards(JwtAuthGuard, RolesGuard) @Roles('COMERCIAL')
+  @Post('preview') @HttpCode(HttpStatus.OK) @UseGuards(JwtAuthGuard, RolesGuard) @Roles('COMERCIAL')
   preview(@Body() body: PreviewRecipientsDto) { return this.service.previewRecipients(body.recipients, body.type); }
 
   @Post('campaigns') @UseGuards(JwtAuthGuard, RolesGuard) @Roles('COMERCIAL')
@@ -39,5 +39,5 @@ export class CommercialEmailController {
   notices(@CurrentUser() actor: JwtUser) { return this.service.listNoticesForAdmin(actor.sub); }
 
   @Post('notices/:id/ack') @UseGuards(JwtAuthGuard, RolesGuard) @AnyAuthenticated()
-  acknowledge(@Param('id') id: string, @CurrentUser() actor: JwtUser, @Req() req: any) { return this.service.acknowledgeNotice(id, actor.sub, actor.companyId, req.ip); }
+  acknowledge(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() actor: JwtUser, @Req() req: any) { return this.service.acknowledgeNotice(id, actor.sub, actor.companyId, req.ip); }
 }

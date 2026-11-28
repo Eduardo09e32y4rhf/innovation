@@ -139,7 +139,7 @@ export function CareersCatalog({ companyId, marketplace = false }: { companyId?:
 
         <section aria-label={t('Vagas encontradas')}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0"><h2 className="text-[22px] font-semibold tracking-tight">{t('Encontre seu lugar')} <span className="ml-1 rounded-md bg-[#eee5fc] px-2 py-1 align-middle text-[13px] text-[#7240da]">{filtered.length}</span></h2><p role="status" aria-live="polite" className="mt-1.5 text-xs text-[#736d80]">{loading ? t('Carregando oportunidades...') : `${filtered.length} ${t(filtered.length === 1 ? 'oportunidade encontrada' : 'oportunidades encontradas')}`}</p></div>
+            <div className="min-w-0"><h2 className="text-[22px] font-semibold tracking-tight">{t('Encontre seu lugar')} <span className="ml-1 rounded-md bg-[#eee5fc] px-2 py-1 align-middle text-[13px] text-[#7240da]">{filtered.length}</span></h2><p role="status" aria-live="polite" className="mt-1.5 text-xs text-[#736d80]">{loading ? t('Carregando oportunidades...') : hasFilter ? `${filtered.length} ${t('de')} ${jobs.length} ${t('vagas abertas')}` : `${jobs.length} ${t('vagas abertas no portal')}`}</p></div>
             <button type="button" aria-pressed={onlySaved} onClick={() => setOnlySaved(value => !value)} className={'min-h-11 shrink-0 rounded-lg border bg-white px-3 text-[12px] ' + (onlySaved ? 'border-[#7240da] text-[#7240da]' : 'border-[#e9e5f0] text-[#736d80]')}>{t('Vagas salvas')} {saved.length}</button>
           </div>
 

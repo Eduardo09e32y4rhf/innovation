@@ -149,6 +149,8 @@ jobs:
       - run: npm run prisma:generate
       - run: npm run build:api
       - run: npm run build:web
+      - name: Smoke de compatibilidade das dependencias de producao
+        run: node scripts/test/production-dependencies.cjs
       - name: Validar imagens que serão instaladas na VPS
         run: |
           docker build -f apps/api/Dockerfile -t innovation-api:ci .
@@ -162,12 +164,10 @@ jobs:
           done
           curl -fsS --max-time 5 http://127.0.0.1:3000/login >/dev/null
 
-  # DEP-05: avisos de vulnerabilidade. NAO bloqueante por enquanto (continue-on-error e fora do ci-ok) ate o baseline
-  # de dependencias (DEP-01..03) ficar limpo; depois remova o continue-on-error e inclua em `needs` do ci-ok.
+  # DEP-05: linha de base de dependencias de producao limpa; novas vulnerabilidades moderadas ou maiores bloqueiam CI.
   npm-audit:
-    name: npm audit (producao, nao bloqueante)
+    name: npm audit (producao)
     runs-on: ubuntu-latest
-    continue-on-error: true
     permissions:
       contents: read
     steps:
@@ -175,9 +175,9 @@ jobs:
         with: { ref: '${{ inputs.ref || github.sha }}' }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: '${{ env.NODE_VERSION }}' }
-      - run: npm audit --omit=dev --audit-level=high
+      - run: npm audit --omit=dev --audit-level=moderate
 
-  # DEP-05: bloqueia/avisa em PR que introduz dependencia com vulnerabilidade conhecida (so PRs; nao bloqueante no ci-ok).
+  # DEP-05: verifica dependencias introduzidas em PRs; o npm-audit tambem valida o lockfile completo de producao.
   dependency-review:
     name: Dependency Review
     if: github.event_name == 'pull_request'
@@ -187,7 +187,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
-        with: { fail-on-severity: high }
+        with: { fail-on-severity: moderate }
 
   browser-e2e:
     permissions:
@@ -202,11 +202,12 @@ jobs:
     permissions: {}
     name: ci-ok
     if: always()
-    needs: [validate, secrets-scan, unit, migrations-empty-db, integration, build, browser-e2e]
+    needs: [validate, secrets-scan, unit, migrations-empty-db, integration, build, browser-e2e, npm-audit, dependency-review]
     runs-on: ubuntu-latest
     steps:
       - run: |
-          node -e 'const results = JSON.parse(process.env.JOB_RESULTS); if (!results.length || results.some(result => result !== "success")) process.exit(1);'
+          node -e 'const results = JSON.parse(process.env.JOB_RESULTS); const isPullRequest = process.env.EVENT_NAME === "pull_request"; if (!results.length || results.some(result => result !== "success" && !(result === "skipped" && !isPullRequest))) process.exit(1);'
           echo "CI verde"
         env:
           JOB_RESULTS: ${{ toJSON(needs.*.result) }}
+          EVENT_NAME: ${{ github.event_name }}

@@ -21,11 +21,36 @@ const apiRequire = createRequire(path.resolve(__dirname, '../../apps/api/package
   const app = require('fastify')({ logger: false });
   try {
     await app.register(require('@fastify/static'), { root: path.resolve(__dirname, '../../apps/web/public'), prefix: '/assets/' });
+    await app.register(apiRequire('@fastify/multipart'), { limits: { files: 1, fileSize: 1024 * 1024 } });
     assert.equal((await app.inject('/assets/fonts/inter/Inter-400.ttf')).statusCode, 200);
     assert.equal((await app.inject('/assets/does-not-exist')).statusCode, 404);
   } finally { await app.close(); }
+
+  // SDKs atualizados: exercita as superfícies usadas pela API sem chamar provedores externos.
+  const OpenAI = apiRequire('openai');
+  const openai = new OpenAI({ apiKey: 'compatibility-test-key', timeout: 15000, maxRetries: 1 });
+  assert.equal(typeof openai.moderations.create, 'function');
+  assert.equal(typeof openai.chat.completions.create, 'function');
+
+  const baileys = apiRequire('@whiskeysockets/baileys');
+  assert.equal(typeof baileys.default, 'function');
+  assert.equal(typeof baileys.downloadMediaMessage, 'function');
+
+  const mailer = apiRequire('nodemailer').createTransport({ streamTransport: true, buffer: true, newline: 'unix' });
+  try {
+    const mail = await mailer.sendMail({ from: 'sender@example.test', to: 'recipient@example.test', subject: 'Compatibility smoke', text: 'ok' });
+    assert.deepEqual(mail.envelope.to, ['recipient@example.test']);
+    assert.match(mail.message.toString(), /Subject: Compatibility smoke/i);
+  } finally { mailer.close(); }
+
+  const maxmind = apiRequire('maxmind');
+  assert.equal(typeof maxmind.open, 'function');
+
+  const LokiTransport = apiRequire('winston-loki');
+  assert.equal(typeof (LokiTransport.default ?? LokiTransport), 'function');
+
   const Sentry = apiRequire('@sentry/node');
   Sentry.init({ dsn: '', enabled: false, defaultIntegrations: false });
   await Sentry.close(500);
-  console.log('Production dependency compatibility: Bull timers, ExcelJS XLSX roundtrip, Fastify static and disabled Sentry passed.');
+  console.log('Production dependency compatibility: Bull timers, ExcelJS, Fastify static/multipart, OpenAI, Baileys, Nodemailer, MaxMind, Loki and Sentry passed.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
