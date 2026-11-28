@@ -32,7 +32,7 @@ export function FiltersBar({
           <input className="input-v2 !pl-10 w-full text-base sm:text-sm" placeholder="Buscar por nome, e-mail, telefone ou qualquer resposta" aria-label="Buscar candidatos" value={filters.q ?? ''} onChange={(event) => patch({ q: event.target.value })} />
         </div>
         <select aria-label="Ordenar" className={sel} value={filters.sort ?? ''} onChange={(event) => patch({ sort: event.target.value })}>
-          <option value="">Mais recentes</option><option value="oldest">Mais antigos</option><option value="score">Maior pontuação</option><option value="rating">Melhor avaliação</option><option value="name">Nome (A–Z)</option>
+          <option value="match">Melhor compatibilidade</option><option value="">Mais recentes</option><option value="oldest">Mais antigos</option><option value="score">Maior pontuação da triagem</option><option value="rating">Melhor avaliação</option><option value="name">Nome (A–Z)</option>
         </select>
         <Button variant="outline" onClick={onExport}><Download size={16} aria-hidden="true" /> CSV</Button>
       </div>
@@ -46,6 +46,9 @@ export function FiltersBar({
         </select>
         <select aria-label="Critérios" className={sel} value={filters.knockedOut ?? ''} onChange={(event) => patch({ knockedOut: event.target.value })}>
           <option value="">Dentro e fora do critério</option><option value="false">Somente dentro do critério</option><option value="true">Somente fora do critério</option>
+        </select>
+        <select aria-label="Compatibilidade" className={sel} value={filters.fit ?? ''} onChange={(event) => patch({ fit: event.target.value as ApplicationFilters['fit'] })}>
+          <option value="">Todos os níveis de compatibilidade</option><option value="STRONG">Fortes</option><option value="GOOD">Bons</option><option value="ATTENTION">Atenção</option><option value="LOW">Baixa compatibilidade</option>
         </select>
         <input type="number" min={0} max={100} aria-label="Nota mínima da triagem (%)" className={sel} placeholder="Triagem mín. %" value={filters.minScore ?? ''} onChange={(event) => patch({ minScore: event.target.value })} />
         <input type="number" min={1} max={5} step={0.5} aria-label="Avaliação mínima" className={sel} placeholder="Nota mín. (1-5)" value={filters.minRating ?? ''} onChange={(event) => patch({ minRating: event.target.value })} />

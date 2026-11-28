@@ -7,7 +7,10 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bull';
+import type { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -60,16 +63,30 @@ export class JobsService {
     private readonly consents?: CandidateConsentService,
     @Optional() private readonly audit?: JobAuditService,
     @Optional() private readonly notifier?: RecruiterNotifierService,
+    @Optional() @InjectQueue('application-matching') private readonly matchingQueue?: Queue,
   ) {}
 
   async list(companyId: string, jobScope: Prisma.JobWhereInput = {}) {
-    const [jobs, counts] = await Promise.all([this.repository.list(companyId, jobScope), this.repository.applicationCountsByJob(companyId)]);
+    const [jobs, counts, matchCounts] = await Promise.all([
+      this.repository.list(companyId, jobScope),
+      this.repository.applicationCountsByJob(companyId),
+      this.repository.applicationMatchCountsByJob?.(companyId) ?? Promise.resolve([]),
+    ]);
     return jobs.map((job) => {
       const rows = counts.filter((row) => row.jobId === job.id);
       const by = (status: string) => rows.find((row) => row.status === status)?._count ?? 0;
+      const fitRows = matchCounts.filter((row) => row.jobId === job.id);
+      const fitBy = (fit: string) => fitRows.find((row) => row.matchingFit === fit)?._count ?? 0;
       return {
         ...job,
         lifecycle: jobLifecycle(job),
+        matchSummary: {
+          strong: fitBy('STRONG'),
+          good: fitBy('GOOD'),
+          attention: fitBy('ATTENTION'),
+          low: fitBy('LOW'),
+          pending: Math.max(0, (job._count?.applications ?? 0) - fitRows.filter((row) => row.matchingFit !== null).reduce((sum, row) => sum + row._count, 0)),
+        },
         pipeline: {
           new: by('APPLIED'),
           inProgress: by('SCREENING') + by('INTERVIEW') + by('OFFER'),
@@ -78,6 +95,27 @@ export class JobsService {
         },
       };
     });
+  }
+
+  async rescore(companyId: string, jobId: string) {
+    if (!this.matchingQueue) throw new ServiceUnavailableException('A fila de análise de compatibilidade está indisponível.');
+    const timestamp = Date.now();
+    const batchSize = 500;
+    let afterId: string | undefined;
+    let queued = 0;
+    while (true) {
+      const ids = await this.repository.applicationIdsForRescore(companyId, jobId, afterId, batchSize);
+      if (!ids.length) break;
+      await this.matchingQueue.addBulk(ids.map((applicationId) => ({
+        name: 'score',
+        data: { companyId, applicationId },
+        opts: { jobId: `match-${applicationId}-${timestamp}`, attempts: 5, backoff: { type: 'exponential' as const, delay: 5_000 }, removeOnComplete: 1000, removeOnFail: 2000 },
+      })));
+      queued += ids.length;
+      afterId = ids[ids.length - 1];
+      if (ids.length < batchSize) break;
+    }
+    return { queued };
   }
 
   async get(companyId: string, id: string) {
@@ -295,7 +333,12 @@ export class JobsService {
 
   // ─── Portal público ─────────────────────────────────────────────
   private toPublicJob<T extends Record<string, any>>(job: T) {
-    const { salaryHidden, salaryMin, salaryMax, salaryRange, ...rest } = job;
+    const publicPayload = { ...job };
+    delete publicPayload.salaryTarget;
+    delete publicPayload.salaryTolerance;
+    delete publicPayload.hardSalary;
+    delete publicPayload.matchWeights;
+    const { salaryHidden, salaryMin, salaryMax, salaryRange, ...rest } = publicPayload;
     return {
       ...rest,
       salaryRange: salaryHidden ? null : salaryRange ?? null,
@@ -457,6 +500,13 @@ export class JobsService {
       }
       await this.privacy.afterApply(result.application.id, dto.sensitiveConsent ? { gender: dto.gender, race: dto.race, pcd: dto.pcd } : {});
       await this.afterApplyProof(result.application.id, job, dto, normalizedEmail, safeName, hash, { size: file.buffer.length, mime: format.mime }, context);
+      void this.matchingQueue?.add('score', { companyId: job.companyId, applicationId: result.application.id }, {
+        jobId: `match-${result.application.id}-${Date.now()}`,
+        attempts: 5,
+        backoff: { type: 'exponential', delay: 5_000 },
+        removeOnComplete: 1000,
+        removeOnFail: 2000,
+      }).catch((error: unknown) => this.logger.warn(`Análise da candidatura ${result.application.id} ficou pendente: ${error instanceof Error ? error.message : String(error)}`));
       // RS-xx: quem decide se o candidato passa ou nao e sempre o RH, mesmo quando ele nao atende a uma pergunta
       // eliminatoria — por isso a candidatura nunca auto-rejeita (ver jobs.repository.ts apply()) e o aviso abaixo
       // sempre dispara, inclusive para quem seria reprovado automaticamente pela triagem.
@@ -523,6 +573,10 @@ export class JobsService {
     });
     if (salaryMin != null && salaryMax != null && salaryMin > salaryMax) {
       throw new BadRequestException('A faixa salarial minima nao pode ser maior que a maxima.');
+    }
+    const salaryTarget = dto.salaryTarget;
+    if (salaryTarget != null && ((salaryMin != null && salaryTarget < salaryMin) || (salaryMax != null && salaryTarget > salaryMax))) {
+      throw new BadRequestException('O salario alvo precisa ficar dentro da faixa salarial informada.');
     }
     return {
       ...rest,

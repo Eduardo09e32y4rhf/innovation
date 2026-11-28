@@ -1,5 +1,7 @@
 import { IsBoolean, IsObject, IsOptional, IsString, MaxLength } from 'class-validator';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bull';
+import type { Queue } from 'bull';
 import type { JwtUser } from '../../common/types/auth.types';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -36,7 +38,22 @@ export class PublicInternalApplyDto extends InternalApplyDto {
 @Injectable()
 export class InternalJobsService {
   private readonly logger = new Logger(InternalJobsService.name);
-  constructor(private readonly prisma: PrismaService, private readonly notifications: NotificationsService, private readonly recruitment: RecruitmentService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notifications: NotificationsService,
+    private readonly recruitment: RecruitmentService,
+    @Optional() @InjectQueue('application-matching') private readonly matchingQueue?: Queue,
+  ) {}
+
+  private enqueueMatch(companyId: string, applicationId: string) {
+    void this.matchingQueue?.add('score', { companyId, applicationId }, {
+      jobId: `match-${applicationId}-${Date.now()}`,
+      attempts: 5,
+      backoff: { type: 'exponential', delay: 5_000 },
+      removeOnComplete: 1000,
+      removeOnFail: 2000,
+    }).catch((error: unknown) => this.logger.warn(`Análise da candidatura ${applicationId} ficou pendente: ${error instanceof Error ? error.message : String(error)}`));
+  }
 
   private isRecruiter(actor: JwtUser) { return RECRUITER_ROLES.includes(actor.role); }
 
@@ -105,6 +122,7 @@ export class InternalJobsService {
       return { duplicate: false as const, applicationId: application.id };
     });
     if (result.duplicate) throw new ConflictException('Esta pessoa já se candidatou a esta vaga.');
+    this.enqueueMatch(companyId, result.applicationId);
 
     // Cadastro desatualizado ou dados novos informados: avisa o RH (a candidatura segue normalmente).
     const current = await this.prisma.employee.findFirst({ where: { id: employee.id }, select: { phone: true, email: true } });
@@ -202,6 +220,7 @@ export class InternalJobsService {
       return { duplicate: false as const, applicationId: application.id };
     });
     if (result.duplicate) throw new ConflictException('Você já se candidatou a esta vaga.');
+    this.enqueueMatch(job.companyId, result.applicationId);
     const outdated = outdatedFields(employee);
     if (outdated.length) {
       try {

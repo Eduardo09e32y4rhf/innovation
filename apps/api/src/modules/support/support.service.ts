@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { SupportRepository } from './support.repository';
-import { SupportAuthorizationService } from './support-authorization.service';
+import { SELF_SERVICE_ROLES, SupportAuthorizationService } from './support-authorization.service';
 import { SupportSlaService } from './support-sla.service';
 import { SupportTicketPriority } from '@prisma/client';
 import type { JwtUser } from '../../common/types/auth.types';
@@ -19,7 +19,7 @@ export class SupportService {
   async createTicket(actor: JwtUser, data: any) {
     await this.authService.assertCanCreateTicket(actor, data.affectedUserId, data.affectedEmployeeId);
     // Chamado de funcionario sempre fica em nome dele: e assim que ele o encontra e acompanha na lista.
-    if (actor.role === 'FUNCIONARIO') data = { ...data, affectedUserId: actor.sub };
+    if (actor.role === 'FUNCIONARIO' || SELF_SERVICE_ROLES.includes(actor.role)) data = { ...data, affectedUserId: actor.sub };
 
     const ticketNumber = await this.repository.generateTicketNumber();
     
@@ -87,6 +87,23 @@ export class SupportService {
     return this.repository.findTickets(where);
   }
 
+  async listPlatformTickets(actor: JwtUser, query?: ListSupportTicketsQueryDto) {
+    this.authService.assertCanViewPlatformSupport(actor);
+    const where: any = {};
+    if (query?.status) where.status = query.status;
+    if (query?.priority) where.priority = query.priority;
+    if (query?.category) where.category = query.category;
+    if (query?.companyId) where.companyId = query.companyId;
+    if (query?.search) {
+      where.OR = [
+        { title: { contains: query.search, mode: 'insensitive' } },
+        { description: { contains: query.search, mode: 'insensitive' } },
+        { ticketNumber: { contains: query.search, mode: 'insensitive' } },
+      ];
+    }
+    return this.repository.findTickets(where);
+  }
+
   async getTicket(actor: JwtUser, id: string) {
     const isPlatformUser = actor.role === 'DEV' || actor.role === 'COMERCIAL';
     const ticket = isPlatformUser 
@@ -123,7 +140,7 @@ export class SupportService {
 
     const updateData: any = {};
     if (visibility === 'PUBLIC') {
-      if (actor.role === 'DEV') {
+      if (actor.role === 'DEV' || actor.role === 'COMERCIAL') {
         updateData.lastDevReplyAt = new Date();
         if (!ticket.firstRespondedAt) updateData.firstRespondedAt = new Date();
         if (ticket.status === 'NEW' || ticket.status === 'TRIAGE') updateData.status = 'IN_PROGRESS';
@@ -135,7 +152,7 @@ export class SupportService {
     if (Object.keys(updateData).length > 0) {
       await this.repository.updateTicket(id, updateData);
     }
-    if (visibility === 'PUBLIC' && actor.role === 'DEV') await this.notifier?.notifyPlatformReply(id);
+    if (visibility === 'PUBLIC' && (actor.role === 'DEV' || actor.role === 'COMERCIAL')) await this.notifier?.notifyPlatformReply(id);
 
     return msg;
   }

@@ -2,6 +2,8 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -24,7 +26,7 @@ import { SessionService } from './session.service';
 import { SecurityStore } from './security-store';
 import { MfaService } from './mfa.service';
 import { MailService } from '../mail/mail.service';
-import { emailVerificationEmail, passwordResetEmail, securityAlertEmail } from '../mail/mail-templates';
+import { emailVerificationCodeEmail, emailVerificationEmail, passwordResetEmail, securityAlertEmail } from '../mail/mail-templates';
 import { ValidateResetCodeDto } from './dto/validate-reset-code.dto';
 import type { JwtUser, UserRole } from '../../common/types/auth.types';
 import { isPlatformOwner } from '../../common/constants/platform-owner';
@@ -57,6 +59,8 @@ const burnPasswordCheck = async (password: string) => {
 };
 const MFA_LOGIN_PURPOSE = 'MFA_LOGIN';
 const EMAIL_VERIFY_PURPOSE = 'EMAIL_VERIFY';
+const EMAIL_VERIFY_CODE_TTL_MS = 10 * 60 * 1000;
+const EMAIL_VERIFY_MAX_ATTEMPTS = 5;
 
 export interface RequestMeta { ipAddress?: string; userAgent?: string }
 
@@ -251,7 +255,7 @@ export class AuthService {
       throw new ConflictException('Este convite já foi utilizado por outro cadastro.');
     }
 
-    void this.sendVerificationEmail({ id: admin.id, email: admin.email, name: admin.name });
+    void this.sendEmailVerificationCode({ id: admin.id, email: admin.email, name: admin.name });
 
     return {
       ...(await this.buildAuthResponse({
@@ -446,7 +450,8 @@ export class AuthService {
   }
 
   /** Confirma o e-mail pelo link enviado no cadastro. */
-  async verifyEmail(token: string) {
+  async verifyEmail(token?: string) {
+    if (!token) throw new BadRequestException('Link invalido ou expirado.');
     let payload: any;
     try { payload = await this.jwtService.verifyAsync(token); } catch { throw new BadRequestException('Link invalido ou expirado.'); }
     if (payload?.purpose !== EMAIL_VERIFY_PURPOSE || !payload.sub) throw new BadRequestException('Link invalido ou expirado.');
@@ -460,11 +465,51 @@ export class AuthService {
     return this.mail.send(user.email, emailVerificationEmail({ name: user.name, url: `${base}/verify-email?token=${encodeURIComponent(token)}` }));
   }
 
+  async sendEmailVerificationCode(user: { id: string; email: string; name: string }) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const codeHash = createHash('sha256').update(`${user.email}:${code}`).digest('hex');
+    const repository = this.repository as AuthRepository & {
+      issueEmailVerificationCode?: (email: string, hash: string, expiresAt: Date) => Promise<unknown>;
+    };
+    if (typeof repository.issueEmailVerificationCode === 'function') {
+      await repository.issueEmailVerificationCode(user.email, codeHash, new Date(Date.now() + EMAIL_VERIFY_CODE_TTL_MS));
+    }
+    const mail = this.mail as MailService & { send?: (email: string, content: unknown) => Promise<{ sent: boolean }> };
+    if (typeof mail.send !== 'function') return { sent: false };
+    return mail.send(user.email, emailVerificationCodeEmail({ name: user.name, code, minutes: 10 }));
+  }
+
+  async verifyEmailCode(userId: string, code?: string) {
+    const invalid = new BadRequestException('Codigo invalido ou expirado. Solicite um novo codigo.');
+    if (!/^\d{6}$/.test(String(code ?? ''))) throw invalid;
+    const user = await this.repository.findUserById(userId);
+    if (!user) throw new UnauthorizedException(LOGIN_DENIED_MESSAGE);
+    if (user.emailVerifiedAt) return { verified: true, alreadyVerified: true };
+    const row = await this.repository.findEmailVerificationCode(user.email);
+    if (!row || row.attempts >= EMAIL_VERIFY_MAX_ATTEMPTS) throw invalid;
+    const suppliedHash = createHash('sha256').update(`${user.email}:${code}`).digest('hex');
+    const supplied = Buffer.from(suppliedHash, 'hex');
+    const expected = Buffer.from(row.codeHash, 'hex');
+    const match = supplied.length === expected.length && timingSafeEqual(supplied, expected);
+    if (!match) {
+      await this.repository.incrementEmailVerificationAttempts(row.id);
+      throw invalid;
+    }
+    await this.repository.consumeEmailVerificationCode(row.id);
+    await this.repository.markEmailVerified(user.id);
+    return { verified: true };
+  }
+
   async resendVerification(userId: string) {
     const user = await this.repository.findUserById(userId);
     if (!user) throw new UnauthorizedException(LOGIN_DENIED_MESSAGE);
     if (user.emailVerifiedAt) return { alreadyVerified: true };
-    const result = await this.sendVerificationEmail(user);
+    const findCode = (this.repository as AuthRepository & { findEmailVerificationCode?: (email: string) => Promise<any> }).findEmailVerificationCode;
+    const last = typeof findCode === 'function' ? await findCode.call(this.repository, user.email) : null;
+    if (last && Date.now() - last.createdAt.getTime() < 60_000) {
+      throw new HttpException('Aguarde um minuto antes de pedir outro codigo.', HttpStatus.TOO_MANY_REQUESTS);
+    }
+    const result = await this.sendEmailVerificationCode(user);
     return { sent: result.sent };
   }
 

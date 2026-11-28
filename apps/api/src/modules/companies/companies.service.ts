@@ -12,8 +12,26 @@ export class CompaniesService {
     private readonly geocodingService: GeocodingService
   ) {}
 
-  me(companyId: string) {
-    return this.repository.findMe(companyId);
+  async me(companyId: string) {
+    const company = await this.repository.findMe(companyId);
+    const missing = this.profileMissingFields(company);
+    return { ...company, profileStatus: { complete: missing.length === 0, missing } };
+  }
+
+  profileMissingFields(company: any) {
+    const required: Array<[string, string]> = [
+      ['document', 'CNPJ ou CPF'],
+      ['legalName', 'Razão social'],
+      ['name', 'Nome fantasia'],
+      ['email', 'E-mail da empresa'],
+      ['zipCode', 'CEP'],
+      ['street', 'Rua / avenida'],
+      ['streetNumber', 'Número'],
+      ['neighborhood', 'Bairro'],
+      ['city', 'Cidade'],
+      ['state', 'UF'],
+    ];
+    return required.filter(([key]) => !String(company?.[key] ?? '').trim()).map(([, label]) => label);
   }
 
   async isRecruiterOnly(companyId: string) {

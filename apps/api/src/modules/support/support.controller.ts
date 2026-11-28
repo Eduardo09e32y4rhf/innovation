@@ -16,7 +16,7 @@ import { SupportSatisfactionService } from './support-satisfaction.service';
 import { CreateRefundRequestDto, RateTicketDto } from './dto/support-refund.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('DEV', 'CEO', 'CONTABIL', 'COMERCIAL', 'ADMIN', 'RH', 'GESTOR', 'FUNCIONARIO', 'CONSULTA')
+@Roles('DEV', 'CEO', 'CONTABIL', 'COMERCIAL', 'ADMIN', 'RH', 'RH_RS', 'GESTOR', 'FUNCIONARIO', 'CONSULTA')
 @Controller('support')
 export class SupportController {
   constructor(

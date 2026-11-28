@@ -24,8 +24,8 @@ const IMPACT: Record<string, string> = {
 function CustomerSupportPage() {
   const { user } = useAuth();
   const role = String(user?.profile || user?.role || '').toUpperCase();
-  // Funcionário abre e acompanha os próprios chamados (o servidor fixa o chamado em nome dele).
-  const canCreate = !['CONSULTA', 'COMERCIAL'].includes(role);
+  // Todos os perfis autenticados podem abrir chamados; o servidor limita o escopo visível de cada perfil.
+  const canCreate = true;
   const [showWizard, setShowWizard] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [failed, setFailed] = useState<{ ticketId: string; files: File[] } | null>(null);
@@ -83,5 +83,5 @@ function CustomerSupportPage() {
 export default function SupportPage() {
   const { user } = useAuth();
   const role = String(user?.profile || user?.role || '').toUpperCase();
-  return role === 'DEV' ? <PlatformSupportPage /> : <CustomerSupportPage />;
+  return role === 'DEV' || role === 'COMERCIAL' ? <PlatformSupportPage /> : <CustomerSupportPage />;
 }

@@ -199,6 +199,13 @@ export function CompanySection({ canEdit }: { canEdit: boolean }) {
     }
     if (!payload.name || payload.name.length < 2) return setError(t('Informe o nome fantasia da empresa.'));
     if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) return setError(t('O e-mail da empresa não é válido.'));
+    const requiredFiscal = [
+      ['document', 'CNPJ ou CPF'], ['legalName', 'Razão social'], ['email', 'E-mail da empresa'],
+      ['zipCode', 'CEP'], ['street', 'Rua / avenida'], ['streetNumber', 'Número'],
+      ['neighborhood', 'Bairro'], ['city', 'Cidade'], ['state', 'UF'],
+    ] as const;
+    const missingFiscal = requiredFiscal.filter(([key]) => !String(payload[key] ?? '').trim()).map(([, label]) => label);
+    if (missingFiscal.length) return setError(`Dados obrigatórios para emissão fiscal: ${missingFiscal.join(', ')}.`);
     setSaving(true);
     try {
       payload.logoUrl = logo.trim() || null;
@@ -216,6 +223,14 @@ export function CompanySection({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="space-y-5">
       {error && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">{error}</p>}
+      {(() => {
+        const status = source.profileStatus as { complete?: boolean; missing?: string[] } | undefined;
+        if (!status || status.complete) return null;
+        return <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-medium text-amber-900">
+          Complete os dados da empresa: {status.missing?.join(', ') || 'informações fiscais obrigatórias'}.
+          Eles são necessários para emitir notas/faturas e acessar os dados fiscais corretamente.
+        </p>;
+      })()}
       {!canEdit && <p className="rounded-xl bg-bg-sub px-3 py-2 text-sm text-fg-sub">{t('Somente o RH ou o administrador podem alterar os dados da empresa.')}</p>}
 
       <section className={`${cardClass} flex flex-wrap items-center gap-5`}>

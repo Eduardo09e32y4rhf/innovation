@@ -95,6 +95,7 @@ export const jobsApi = {
   saveCosts: (jobId: string, body: { costAmount?: number | null; sources: { source: string; amount: number }[] }) => request<JobCosts>(`/recruitment-metrics/jobs/${enc(jobId)}/costs`, { method: 'PUT', body }),
   metricsCsv: (params: { from: string; to: string; jobId?: string }) => download(`/recruitment-metrics/export${query(params as unknown as ApplicationFilters)}`, 'relatorio-recrutamento.csv'),
   duplicate: (id: string) => request<Job>(`/jobs/${enc(id)}/duplicate`, { method: 'POST', body: {} }),
+  rescore: (id: string) => request<{ queued: number }>(`/jobs/${enc(id)}/rescore`, { method: 'POST', body: {} }),
 
   internalJobs: () => request<InternalJob[]>('/internal-jobs'),
   internalLookup: (registration: string) => request<InternalLookup>(`/internal-jobs/lookup?registration=${enc(registration)}`),

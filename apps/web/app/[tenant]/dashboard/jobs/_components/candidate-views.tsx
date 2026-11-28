@@ -6,6 +6,8 @@ import type { ApplicationItem, Pipeline } from '../types';
 import { daysSince } from '../types';
 import { Pill, TagChip } from './bits';
 
+const MATCH_LABEL = { STRONG: 'Forte', GOOD: 'Bom', ATTENTION: 'Atenção', LOW: 'Baixa' } as const;
+
 function CandidateCard({ app, onOpen, dragging, onDragStart, onDragEnd, selected, onToggle }: {
   app: ApplicationItem; onOpen: () => void; dragging: boolean; onDragStart: () => void; onDragEnd: () => void; selected: boolean; onToggle: () => void;
 }) {
@@ -21,6 +23,7 @@ function CandidateCard({ app, onOpen, dragging, onDragStart, onDragEnd, selected
         {app.favorite && <Star size={15} className="shrink-0 fill-amber-400 text-amber-500" aria-label="Favorito" />}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
+        {app.matchingScore != null && app.matchingFit && <Pill tone={app.matchingFit === 'STRONG' ? 'success' : app.matchingFit === 'GOOD' ? 'brand' : app.matchingFit === 'ATTENTION' ? 'warning' : 'danger'}>{app.matchingScore}% · {MATCH_LABEL[app.matchingFit]}</Pill>}
         {app.score !== null && <Pill tone={app.score >= 70 ? "success" : app.score >= 40 ? "warning" : "danger"}>Triagem {app.score}%</Pill>}
         {app.evaluationScore !== null && <Pill tone="brand">★ {app.evaluationScore}</Pill>}
         {app.knockedOut && <Pill tone="danger"><AlertTriangle size={11} aria-hidden="true" /> Fora do critério</Pill>}

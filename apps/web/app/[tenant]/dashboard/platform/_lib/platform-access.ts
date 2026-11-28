@@ -69,7 +69,7 @@ export const PLATFORM_AREAS: PlatformArea[] = [
   { key: 'clientes', label: 'Clientes', description: 'Empresas e ficha de cada uma', segment: 'clientes', read: roles('DEV', 'CEO', 'COMERCIAL'), write: roles('DEV', 'CEO', 'COMERCIAL'), tabs: FICHA_TABS },
   { key: 'financeiro', label: 'Financeiro', description: 'Cobrança, planos e receita', segment: 'financeiro', read: roles('DEV', 'CEO', 'CONTABIL'), write: roles('DEV', 'CEO'), tabs: FINANCEIRO_TABS },
   { key: 'contabilidade', label: 'Contabilidade', description: 'Folha e fechamentos por empresa', segment: '', external: '/dashboard/contabilidade', read: roles('DEV', 'CEO', 'CONTABIL'), write: roles('DEV', 'CEO', 'CONTABIL') },
-  { key: 'suporte', label: 'Suporte', description: 'Fila de atendimento', segment: 'suporte', read: roles('DEV'), write: roles('DEV') },
+  { key: 'suporte', label: 'Suporte', description: 'Fila de atendimento N1/N2', segment: 'suporte', read: roles('DEV', 'COMERCIAL'), write: roles('DEV', 'COMERCIAL') },
   { key: 'sistema', label: 'Sistema', description: 'Configuração, acessos e auditoria', segment: 'sistema', read: roles('DEV', 'CEO'), write: roles('DEV'), tabs: SISTEMA_TABS },
 ];
 

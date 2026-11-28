@@ -50,6 +50,8 @@ export interface ApplicationFilters {
   from?: string;
   to?: string;
   knockedOut?: string;
+  fit?: 'STRONG' | 'GOOD' | 'ATTENTION' | 'LOW';
+  flag?: string;
   answerQ?: string;
   answerV?: string;
   sort?: string;
@@ -223,7 +225,7 @@ export class RecruitmentService {
       const keep = dto.criteria.map((item) => item.id).filter(Boolean) as string[];
       await tx.jobCriterion.deleteMany({ where: { jobId, id: { in: current.map((item) => item.id).filter((id) => !keep.includes(id)) } } });
       for (const [position, item] of dto.criteria.entries()) {
-        const data = { name: item.name.trim(), weight: item.weight, position, kind: item.kind || 'SKILL', value: item.value?.trim() || null, isMandatory: item.isMandatory ?? true };
+        const data = { name: item.name.trim(), weight: item.weight, position, kind: item.kind || 'SKILL', value: item.value?.trim() || null, isMandatory: item.isMandatory ?? true, minYears: item.minYears ?? null };
         if (item.id && current.some((existing) => existing.id === item.id)) {
           await tx.jobCriterion.update({ where: { id: item.id }, data });
         } else {
@@ -259,6 +261,8 @@ export class RecruitmentService {
     if (filters.favorite === 'true') where.favorite = true;
     if (filters.knockedOut === 'true') where.knockedOut = true;
     if (filters.knockedOut === 'false') where.knockedOut = false;
+    if (filters.fit && ['STRONG', 'GOOD', 'ATTENTION', 'LOW'].includes(filters.fit)) where.matchingFit = filters.fit;
+    if (filters.flag && /^[A-Z_]{1,60}$/.test(filters.flag)) where.matchingFlags = { has: filters.flag };
     if (filters.source) where.source = filters.source;
     if (filters.minScore && Number.isFinite(Number(filters.minScore))) where.score = { gte: Number(filters.minScore) };
     // Datas do filtro no horario de Brasilia; data invalida e ignorada (antes virava erro 500).
@@ -305,6 +309,10 @@ export class RecruitmentService {
       createdAt: app.createdAt,
       source: app.source,
       score: app.score,
+      matchingScore: app.matchingScore ?? null,
+      matchingFit: app.matchingFit ?? null,
+      matchingBreakdown: app.matchingBreakdown ?? null,
+      matchingFlags: app.matchingFlags ?? [],
       evaluationScore: evalScore,
       favorite: app.favorite,
       knockedOut: app.knockedOut,
@@ -349,7 +357,8 @@ export class RecruitmentService {
       this.prisma.jobCriterion.findMany({ where: { jobId } }),
     ]);
     const orderBy: any =
-      filters.sort === 'score' ? [{ score: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+      filters.sort === 'match' ? [{ matchingScore: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
+      : filters.sort === 'score' ? [{ score: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }]
       : filters.sort === 'name' ? [{ candidate: { name: 'asc' } }]
       : filters.sort === 'oldest' ? [{ createdAt: 'asc' }]
       : [{ createdAt: 'desc' }];

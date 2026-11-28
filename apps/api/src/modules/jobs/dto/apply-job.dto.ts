@@ -1,5 +1,5 @@
-import { Transform } from 'class-transformer';
-import { Equals, IsBoolean, IsEmail, IsOptional, IsString, MaxLength, ValidateBy } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ArrayMaxSize, Equals, IsArray, IsBoolean, IsEmail, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateBy, IsDateString } from 'class-validator';
 import { isValidInternationalPhoneInput } from '../international-phone';
 
 export class ApplyJobDto {
@@ -31,6 +31,46 @@ export class ApplyJobDto {
   @IsString()
   @MaxLength(5000)
   coverLetter?: string;
+
+  /** Dados opcionais para a análise de compatibilidade; nunca eliminam a candidatura. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(9)
+  postalCode?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100_000_000)
+  salaryExpectation?: number;
+
+  @IsOptional()
+  @IsDateString()
+  availableFrom?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(80)
+  yearsExperience?: number;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (Array.isArray(value)) return value;
+    if (typeof value !== 'string') return value;
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed;
+    } catch { /* allow comma-separated form input */ }
+    return value.split(',').map((item: string) => item.trim()).filter(Boolean);
+  })
+  @IsArray()
+  @ArrayMaxSize(40)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  reportedSkills?: string[];
 
   @IsOptional()
   @IsString()

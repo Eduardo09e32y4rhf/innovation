@@ -90,6 +90,12 @@ export function CandidateDrawer({
             {data.knockedOut && <Pill tone="danger">Fora do critério</Pill>}
           </div>
 
+          <section className="rounded-xl border border-border bg-bg-sub/50 p-4" aria-label="Análise explicável de compatibilidade">
+            <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-sm font-semibold text-fg">Compatibilidade com a vaga</h2><p className="mt-0.5 text-xs text-fg-sub">Sinal de apoio. A decisão continua com o recrutador.</p></div>{data.matchingScore != null && data.matchingFit && <Pill tone={data.matchingFit === 'STRONG' ? 'success' : data.matchingFit === 'GOOD' ? 'brand' : data.matchingFit === 'ATTENTION' ? 'warning' : 'danger'}>{data.matchingScore}% · {{ STRONG: 'Forte', GOOD: 'Bom', ATTENTION: 'Atenção', LOW: 'Baixa' }[data.matchingFit]}</Pill>}</div>
+            {data.matchingBreakdown?.criteria?.length ? <ul className="mt-3 space-y-2">{data.matchingBreakdown.criteria.map((criterion) => <li key={criterion.key} className="rounded-lg bg-bg p-3"><div className="flex items-center justify-between gap-3"><span className="text-sm font-medium">{({ distance: 'Distância', salary: 'Remuneração', requirements: 'Requisitos', experience: 'Experiência', availability: 'Disponibilidade' } as Record<string, string>)[criterion.key] ?? criterion.key}</span><span className="text-xs tabular-nums text-fg-sub">{criterion.score}% · peso {criterion.weight}</span></div><p className="mt-1 text-xs leading-5 text-fg-sub">{criterion.reason}</p></li>)}</ul> : <p className="mt-3 text-sm text-fg-sub">Análise pendente ou sem dados suficientes. Nenhum candidato é excluído automaticamente.</p>}
+            {Boolean(data.matchingFlags?.length) && <p className="mt-3 text-xs text-amber-800">Sinais para revisão: {data.matchingFlags.join(', ')}.</p>}
+          </section>
+
           <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-border">
             {TABS.filter(([key]) => key !== 'documents' || canSeeDocuments).map(([key, label]) => (
               <button key={key} role="tab" aria-selected={tab === key} type="button" onClick={() => setTab(key)}

@@ -19,7 +19,7 @@ import {
 } from '../../_lib/public-jobs';
 import { shortJobPath } from '../../_lib/job-ref';
 
-const EMPTY = { name: '', email: '', phone: '', linkedinUrl: '', coverLetter: '', website: '', consent: false, gender: '', race: '', pcd: '', talentPoolOptIn: false, sensitiveConsent: false };
+const EMPTY = { name: '', email: '', phone: '', linkedinUrl: '', coverLetter: '', postalCode: '', salaryExpectation: '', availableFrom: '', yearsExperience: '', reportedSkills: '', website: '', consent: false, gender: '', race: '', pcd: '', talentPoolOptIn: false, sensitiveConsent: false };
 type Answers = Record<string, string | string[]>;
 
 function maskPhone(value: string) {
@@ -162,6 +162,9 @@ export function JobDetails({ companyId, jobId }: { companyId?: string; jobId: st
       const empty = Array.isArray(value) ? value.length === 0 : !String(value ?? '').trim();
       if (question.required && empty) errors[`question:${question.id}`] = 'Esta pergunta é obrigatória.';
     }
+    if (form.postalCode && form.postalCode.replace(/\D/g, '').length !== 8) errors.postalCode = 'Informe um CEP com 8 digitos ou deixe em branco.';
+    if (form.salaryExpectation && (!Number.isFinite(Number(form.salaryExpectation)) || Number(form.salaryExpectation) < 0)) errors.salaryExpectation = 'Informe um valor valido ou deixe em branco.';
+    if (form.yearsExperience && (!/^\d{1,2}$/.test(form.yearsExperience) || Number(form.yearsExperience) > 80)) errors.yearsExperience = 'Informe um numero entre 0 e 80.';
     const validation = validateResume(resume);
     if (validation) setFileError(validation);
     if (Object.keys(errors).length || validation) {
@@ -331,6 +334,18 @@ export function JobDetails({ companyId, jobId }: { companyId?: string; jobId: st
               <form onSubmit={submitReuse} className="mt-5 space-y-5" noValidate>
                 {error && <p ref={errorRef} tabIndex={-1} role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{t(error)}</p>}
                 <p className="rounded-lg bg-bg-sub p-3 text-sm">{t('Enviando como')} <b>{account?.name}</b> ({account?.email}) {t('com o currículo')} <b>{account?.resume?.name}</b>. <button type="button" className="underline" onClick={() => setReuse('no')}>{t('Preencher manualmente')}</button></p>
+                <details className="rounded-xl border border-border bg-bg-sub/40 p-4">
+                  <summary className="cursor-pointer text-sm font-semibold">{t('Dados opcionais para análise de compatibilidade')}</summary>
+                  <p className="mt-2 text-xs leading-5 text-fg-sub">{t('Ajudam o RH a explicar a comparação. São opcionais e não eliminam candidaturas; a decisão continua sendo humana. O CEP serve para estimar a distância.')}</p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1"><span className="text-sm font-medium">{t('CEP (opcional)')}</span><input name="postalCode" inputMode="numeric" autoComplete="postal-code" maxLength={9} placeholder="00000-000" className={input} aria-invalid={Boolean(fieldError('postalCode'))} value={form.postalCode.length > 5 ? `${form.postalCode.slice(0, 5)}-${form.postalCode.slice(5)}` : form.postalCode} onChange={(event) => setForm((current) => ({ ...current, postalCode: event.target.value.replace(/\D/g, '').slice(0, 8) }))} />{fieldError('postalCode') && <span role="alert" className="text-sm text-rose-700">{fieldError('postalCode')}</span>}</label>
+                    <label className="block space-y-1"><span className="text-sm font-medium">{t('Pretensão salarial mensal (opcional)')}</span><input name="salaryExpectation" type="number" inputMode="decimal" min="0" max="100000000" step="0.01" className={input} aria-invalid={Boolean(fieldError('salaryExpectation'))} value={form.salaryExpectation} onChange={(event) => setForm((current) => ({ ...current, salaryExpectation: event.target.value }))} /><span className="text-xs text-fg-sub">{t('Visível apenas para o RH; não aparece no portal público.')}</span>{fieldError('salaryExpectation') && <span role="alert" className="block text-sm text-rose-700">{fieldError('salaryExpectation')}</span>}</label>
+                    <label className="block space-y-1"><span className="text-sm font-medium">{t('Disponível para começar a partir de (opcional)')}</span><input name="availableFrom" type="date" className={input} value={form.availableFrom} onChange={(event) => setForm((current) => ({ ...current, availableFrom: event.target.value }))} /></label>
+                    <label className="block space-y-1"><span className="text-sm font-medium">{t('Anos de experiência na área (opcional)')}</span><input name="yearsExperience" type="number" min="0" max="80" step="1" inputMode="numeric" className={input} aria-invalid={Boolean(fieldError('yearsExperience'))} value={form.yearsExperience} onChange={(event) => setForm((current) => ({ ...current, yearsExperience: event.target.value }))} />{fieldError('yearsExperience') && <span role="alert" className="text-sm text-rose-700">{fieldError('yearsExperience')}</span>}</label>
+                    <label className="block space-y-1 sm:col-span-2"><span className="text-sm font-medium">{t('Conhecimentos relevantes (opcional)')}</span><input name="reportedSkills" maxLength={1000} className={input} placeholder={t('Ex.: Excel, vendas, atendimento')} value={form.reportedSkills} onChange={(event) => setForm((current) => ({ ...current, reportedSkills: event.target.value }))} /><span className="text-xs text-fg-sub">{t('Separe os conhecimentos por vírgula.')}</span></label>
+                  </div>
+                </details>
+
                 {job.questions.length > 0 && (
                   <fieldset disabled={submitting} className="min-w-0 space-y-4">
                     <legend className="mb-1 text-sm font-semibold">{t('Sobre você e a vaga')}</legend>

@@ -50,6 +50,7 @@ describe('triagem em % (nunca passa de 100%)', () => {
 
 describe('vaga interna pelo link: matricula + CPF', () => {
   function build(employees: any[]) {
+    const matchingQueue = { add: vi.fn(async () => ({})) };
     const tx: any = {
       $executeRaw: vi.fn(), candidate: { findFirst: vi.fn(async () => null), create: vi.fn(async () => ({ id: 'cand' })) },
       application: { findFirst: vi.fn(async () => null), create: vi.fn(async () => ({ id: 'app' })) },
@@ -61,17 +62,18 @@ describe('vaga interna pelo link: matricula + CPF', () => {
       employee: { findMany: vi.fn(async () => employees) },
       $transaction: vi.fn(async (fn: any) => fn(tx)),
     };
-    const svc = new InternalJobsService(prisma, { createSystemNotice: vi.fn() } as any, new RecruitmentService({} as any));
-    return { svc, prisma, tx };
+    const svc = new InternalJobsService(prisma, { createSystemNotice: vi.fn() } as any, new RecruitmentService({} as any), matchingQueue as any);
+    return { svc, prisma, tx, matchingQueue };
   }
   const ana = { id: 'e1', name: 'Ana Souza', email: 'ana@x.com', phone: '11999', cpf: '123.456.789-09', registration: '1001', cep: '1', street: 'R', city: 'SP', birthDate: new Date(), updatedAt: new Date() };
 
   it('aceita quando matricula e CPF batem com funcionario ativo da empresa', async () => {
-    const { svc, prisma, tx } = build([ana]);
+    const { svc, prisma, tx, matchingQueue } = build([ana]);
     const result = await svc.applyPublic('j1', { registration: '1001', cpf: '12345678909', consent: true } as any);
     expect(result).toEqual({ received: true, name: 'Ana' });
     expect(prisma.employee.findMany.mock.calls[0][0].where).toMatchObject({ companyId: 'c1', status: { in: ['ACTIVE', 'ONBOARDING'] } });
     expect(tx.application.create.mock.calls[0][0].data).toMatchObject({ source: 'INTERNAL', employeeId: 'e1', status: 'APPLIED' });
+    expect(matchingQueue.add).toHaveBeenCalledWith('score', { companyId: 'c1', applicationId: 'app' }, expect.objectContaining({ attempts: 5 }));
   });
   it('CPF errado ou matricula inexistente: mesma mensagem, sem revelar quem existe', async () => {
     const wrong = build([ana]);

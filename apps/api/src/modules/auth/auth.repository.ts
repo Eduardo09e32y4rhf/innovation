@@ -51,6 +51,37 @@ export class AuthRepository {
     return this.prisma.user.findUnique({ where: { id }, include: { company: true } });
   }
 
+  async issueEmailVerificationCode(email: string, codeHash: string, expiresAt: Date) {
+    await this.prisma.candidateLoginCode.updateMany({
+      where: { email, purpose: 'VERIFY', usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    await this.prisma.candidateLoginCode.create({
+      data: { email, purpose: 'VERIFY', codeHash, expiresAt },
+    });
+  }
+
+  findEmailVerificationCode(email: string) {
+    return this.prisma.candidateLoginCode.findFirst({
+      where: { email, purpose: 'VERIFY', usedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  consumeEmailVerificationCode(id: string) {
+    return this.prisma.candidateLoginCode.update({
+      where: { id },
+      data: { usedAt: new Date() },
+    });
+  }
+
+  incrementEmailVerificationAttempts(id: string) {
+    return this.prisma.candidateLoginCode.update({
+      where: { id },
+      data: { attempts: { increment: 1 } },
+    });
+  }
+
   findCompanyByDocument(document: string) {
     return this.prisma.company.findUnique({ where: { document } });
   }

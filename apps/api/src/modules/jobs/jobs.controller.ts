@@ -6,6 +6,7 @@ import {
   Delete,
   ForbiddenException,
   Get,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -80,6 +81,15 @@ export class JobsController {
     this.assertCostAllowed(actor, dto);
     await this.scope.assertJob(companyId, actor, id);
     return this.service.update(companyId, id, dto, actor.sub);
+  }
+
+  /** Recalcula sinais de compatibilidade sem alterar etapas nem decidir sobre candidatos. */
+  @Roles('DEV', 'ADMIN', 'RH', 'RH_RS')
+  @Post(':id/rescore')
+  @HttpCode(HttpStatus.ACCEPTED)
+  async rescore(@CurrentCompany() companyId: string, @CurrentUser() actor: JwtUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.scope.assertJob(companyId, actor, id);
+    return this.service.rescore(companyId, id);
   }
 
   /** Gestor acompanha e avalia; criar, editar, excluir e duplicar vaga e com RH. */

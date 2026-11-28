@@ -5,7 +5,7 @@ import path from 'node:path';
 const profile = { email: 'candidato@example.test', emailVerified: true, name: 'José da Silva', cpf: '52998224725', phone: '11999999999', cep: '01001000', street: 'Rua de teste', streetNumber: '1', neighborhood: 'Centro', city: 'São Paulo', state: 'SP', about: '', profession: 'Vendedor', skills: ['Vendas', 'Excel', 'Atendimento', 'Comunicação', 'Organização'], experience: [{ role: 'Vendedor', company: 'Empresa de teste', description: '', start: '2020-01', current: true }], education: [{ level: 'Ensino médio', status: 'Completo', course: '', school: 'Escola de teste' }], languages: ['Português'], driverLicenseCategory: ['AB'], hasDriverLicense: true, resume: { name: 'cv.pdf', size: 1000 }, completeness: { percent: 100, complete: true, missing: [] }, checklist: [], xp: 0 };
 const company = { id: 'empresa', name: 'Empresa de teste' };
 const matching = { score: 90, hasProfile: true, missingMandatory: false, level: 'ideal', met: ['Vendas', 'Modalidade remota'], missing: ['Inglês'], partial: [], requirements: [] };
-const jobs = [{ id: 'vendas', companyId: company.id, company, title: 'Consultor de vendas', location: 'Remoto · Remoto', workMode: 'REMOTE', employmentType: 'Pessoa jurídica', requirements: ['pede_comunicacao', 'pede_ingles', 'chave_desconhecida'], description: 'Oportunidade comercial.', benefits: [], match: matching }, { id: 'dev', companyId: company.id, company, title: 'Desenvolvedor Full Stack', workMode: 'REMOTE', requirements: [], benefits: [], description: 'Desenvolvimento.', match: { ...matching, score: 40, level: 'warn' } }];
+const jobs = [{ id: '11111111-1111-4111-8111-111111111111', companyId: company.id, company, title: 'Consultor de vendas', location: 'Remoto · Remoto', workMode: 'REMOTE', employmentType: 'Pessoa jurídica', requirements: ['pede_comunicacao', 'pede_ingles', 'chave_desconhecida'], description: 'Oportunidade comercial.', benefits: [], match: matching }, { id: '22222222-2222-4222-8222-222222222222', companyId: company.id, company, title: 'Desenvolvedor Full Stack', workMode: 'REMOTE', requirements: [], benefits: [], description: 'Desenvolvimento.', match: { ...matching, score: 40, level: 'warn' } }];
 
 async function setup(page: Page, logged = true) {
   if (logged) await page.addInitScript(() => localStorage.setItem('ir_candidate_token', 'test-only-session'));
@@ -72,7 +72,7 @@ test('salvas removidas desaparecem imediatamente e falha reverte estado', async 
   await expect(page.getByRole('heading', { name: 'Consultor de vendas' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Vagas salvas 0', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Vagas salvas 0', exact: true }).click();
-  await page.route('**/api/candidate-portal/saved-jobs/vendas', route => route.fulfill({ status: 500, body: '{}' }));
+  await page.route(`**/api/candidate-portal/saved-jobs/${jobs[0].id}`, route => route.fulfill({ status: 500, body: '{}' }));
   await save.click(); await expect(page.locator('p[role="alert"]')).toContainText('Não foi possível atualizar');
   await expect(save).toHaveAttribute('aria-pressed', 'false');
 });
@@ -179,7 +179,7 @@ test('candidatura bloqueia avaliações pendentes e libera após verificar concl
   await setup(page);
   let complete = false;
   await page.route('**/api/candidate-portal/assessments', route => route.fulfill({ json: ['PORTUGUESE', 'MATH', 'ESSAY'].map(kind => ({ kind, required: true, status: complete ? 'COMPLETED' : 'NOT_STARTED' })) }));
-  await page.goto('/carreiras/empresa/vendas');
+  await page.goto(`/carreiras/empresa/${jobs[0].id}`);
   await expect(page.getByRole('link', { name: 'Concluir avaliações obrigatórias' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sim, reutilizar' })).toHaveCount(0);
   complete = true;

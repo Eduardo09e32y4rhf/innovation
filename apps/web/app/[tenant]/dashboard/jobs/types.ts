@@ -23,6 +23,14 @@ export interface Job {
   openings: number;
   salaryMin?: number | null;
   salaryMax?: number | null;
+  salaryTarget?: number | null;
+  salaryTolerance?: number | null;
+  hardSalary?: boolean;
+  matchWeights?: { distance?: number; salary?: number; requirements?: number; experience?: number; availability?: number } | null;
+  urgency?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  desiredStartDate?: string | null;
+  maxRadiusKm?: number | null;
+  hardRadius?: boolean;
   salaryHidden: boolean;
   deadline?: string | null;
   createdAt: string;
@@ -41,6 +49,7 @@ export interface Job {
   lifecycle?: { phase: 'DRAFT' | 'PENDING_APPROVAL' | 'OPEN' | 'PAUSED' | 'CLOSED_RECENT' | 'ARCHIVED'; acceptsApplications: boolean; canReactivate: boolean; reactivatableUntil: string | null; daysLeft: number | null };
   _count?: { applications?: number; questions?: number };
   pipeline?: { new: number; inProgress: number; hired: number; rejected: number };
+  matchSummary?: { strong: number; good: number; attention: number; low: number; pending: number };
 }
 
 export interface JobPayload {
@@ -61,6 +70,14 @@ export interface JobPayload {
   openings?: number;
   salaryMin?: number | null;
   salaryMax?: number | null;
+  salaryTarget?: number | null;
+  salaryTolerance?: number;
+  hardSalary?: boolean;
+  matchWeights?: { distance?: number; salary?: number; requirements?: number; experience?: number; availability?: number };
+  urgency?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+  desiredStartDate?: string | null;
+  maxRadiusKm?: number | null;
+  hardRadius?: boolean;
   salaryHidden?: boolean;
   deadline?: string | null;
   isInternal?: boolean;
@@ -137,6 +154,7 @@ export interface Criterion {
   kind?: 'SKILL' | 'EDUCATION' | 'CNH';
   value?: string | null;
   isMandatory?: boolean;
+  minYears?: number | null;
 }
 
 export interface Tag {
@@ -163,6 +181,10 @@ export interface ApplicationItem {
   createdAt: string;
   source?: string | null;
   score: number | null;
+  matchingScore?: number | null;
+  matchingFit?: 'STRONG' | 'GOOD' | 'ATTENTION' | 'LOW' | null;
+  matchingBreakdown?: { criteria: Array<{ key: string; score: number; weight: number; verdict: 'ok' | 'warn' | 'fail'; reason: string }> } | null;
+  matchingFlags?: string[];
   evaluationScore: number | null;
   favorite: boolean;
   knockedOut: boolean;
@@ -201,6 +223,8 @@ export interface ApplicationFilters {
   minScore?: string;
   minRating?: string;
   knockedOut?: string;
+  fit?: 'STRONG' | 'GOOD' | 'ATTENTION' | 'LOW';
+  flag?: string;
   from?: string;
   to?: string;
   answerQ?: string;

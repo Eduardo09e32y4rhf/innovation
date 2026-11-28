@@ -3,6 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import { createHash, randomBytes } from 'node:crypto';
 import { CronLock } from '../../common/redis/cron-lock.decorator';
 import { PrismaService } from '../../database/prisma.service';
+import { Prisma } from '@prisma/client';
 import { MailService } from '../mail/mail.service';
 import { JobsStorageService } from './jobs-storage.service';
 import { clampTrackingDays, issueInterviewToken, issueTrackingToken, resolveTrackingToken } from './recruitment-access-tokens';
@@ -281,7 +282,7 @@ export class RecruitmentPrivacyService {
       this.prisma.recruitmentDocument.deleteMany({ where: { applicationId: { in: ids } } }),
       this.prisma.applicationAnswer.deleteMany({ where: { applicationId: { in: ids } } }),
       this.prisma.applicationNote.deleteMany({ where: { applicationId: { in: ids } } }),
-      this.prisma.application.updateMany({ where: { id: { in: ids } }, data: { coverLetter: null, linkedinUrl: null, resumeUrl: null, resumeName: null, resumeType: null, resumeSize: null, aiSummary: null, trackingToken: null, anonymizedAt: new Date() } }),
+      this.prisma.application.updateMany({ where: { id: { in: ids } }, data: { coverLetter: null, linkedinUrl: null, resumeUrl: null, resumeName: null, resumeType: null, resumeSize: null, aiSummary: null, trackingToken: null, postalCode: null, salaryExpectation: null, availableFrom: null, yearsExperience: null, reportedSkills: [], matchingScore: null, matchingFit: null, matchingBreakdown: Prisma.JsonNull, matchingFlags: [], matchingCalculatedAt: null, anonymizedAt: new Date() } }),
       this.prisma.recruitmentAccessToken.deleteMany({ where: { applicationId: { in: ids } } }),
       this.prisma.candidate.update({ where: { id: candidateId }, data: { name: 'Candidato anonimizado', email: null, phone: null, linkedinUrl: null, coverLetter: null, resumeUrl: null, resumeName: null, resumeType: null, resumeSize: null, aiSummary: null, aiNotes: null, aiSkills: [] } }),
     ]);

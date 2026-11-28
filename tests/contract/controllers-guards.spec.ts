@@ -124,6 +124,7 @@ const LOGGED_IN_ONLY = new Set([
   'PATCH /notifications/:id/respond',
   'GET /notifications/dashboard-widget',
   'POST /auth/resend-verification',
+  'POST /auth/verify-email-code',
   'GET /auth/sessions',
   'POST /auth/sessions/revoke-others',
   'DELETE /auth/sessions/:id',

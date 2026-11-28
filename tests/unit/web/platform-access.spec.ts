@@ -97,8 +97,8 @@ describe('o que cada perfil vê', () => {
     expect(areaAccess('sistema', 'CEO')).toBe('read');
     expect(tabsFor(SISTEMA_TABS, 'CEO').map((t) => t.key)).toEqual(['configuracao', 'acessos', 'auditoria']);
   });
-  it('COMERCIAL só abre Clientes; CONTABIL abre Financeiro (só leitura) e Contabilidade', () => {
-    expect(keys('COMERCIAL')).toEqual(['clientes']);
+  it('COMERCIAL abre Clientes e Suporte N1; CONTABIL abre Financeiro (só leitura) e Contabilidade', () => {
+    expect(keys('COMERCIAL')).toEqual(['clientes', 'suporte']);
     expect(keys('CONTABIL')).toEqual(['financeiro', 'contabilidade']);
     expect(areaAccess('financeiro', 'CONTABIL')).toBe('read');
     for (const tab of tabsFor(FINANCEIRO_TABS, 'CONTABIL')) expect(tabAccess(tab, 'CONTABIL')).toBe('read');

@@ -33,6 +33,8 @@ export interface SupportWorkspaceProps {
   ratingBlock?: (ticket: SupportTicket, refresh: () => void) => React.ReactNode;
   /** Id para abrir direto (ex.: link com ?ticket=). */
   initialTicketId?: string | null;
+  includeInternal?: boolean;
+  allowInternal?: boolean;
   emptyListText?: string;
   onListLoaded?: (tickets: SupportTicket[]) => void;
 }
@@ -147,13 +149,13 @@ export function SupportWorkspace(p: SupportWorkspaceProps) {
         ) : (
           <TicketConversation
             ticket={current} loading={detail.loading && !ticket} error={detail.error}
-            currentUserId={p.userId} includeInternal={p.mode === 'platform'}
+            currentUserId={p.userId} includeInternal={p.includeInternal ?? p.mode === 'platform'}
             onBack={() => { setSelectedId(null); setListOpen(true); }}
             onDownload={download}
             actions={ticket ? p.renderActions?.(ticket, refresh) : undefined}
             refundBlock={ticket ? p.refundBlock?.(ticket, refresh) : undefined}
             ratingBlock={ticket ? p.ratingBlock?.(ticket, refresh) : undefined}
-            footer={<ReplyBox key={current.id} sticky onSubmit={send} disabled={!canReplyNow} allowInternal={p.mode === 'platform'}
+            footer={<ReplyBox key={current.id} sticky onSubmit={send} disabled={!canReplyNow} allowInternal={p.allowInternal ?? p.mode === 'platform'}
               disabledReason={!ticket ? 'Carregando o chamado...' : finished ? 'Este chamado está finalizado. Reabra para enviar novas mensagens.' : undefined} />}
           />
         )}

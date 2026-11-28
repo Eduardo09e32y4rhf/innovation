@@ -22,12 +22,19 @@ export function useConfiguration() {
     if (background) setRefreshing(true); else setLoading(true);
     setError('');
     try {
-      const [companies, plans, permissions] = await Promise.all([
+      const results = await Promise.allSettled([
         api.platform.listCompanies({ limit: 1000 }),
         api.platform.listPlans() as Promise<PlanWithStatus[]>,
-        request<GlobalPermission[]>('/platform/global-permissions').catch(() => null),
+        request<GlobalPermission[]>('/platform/global-permissions'),
       ]);
-      setSnapshot({ companies: companies?.data ?? [], plans: plans ?? [], permissions, loadedAt: new Date() });
+      const failed = results.filter((result) => result.status === 'rejected');
+      const companies = results[0].status === 'fulfilled' ? results[0].value?.data ?? [] : [];
+      const plans = results[1].status === 'fulfilled' ? results[1].value ?? [] : [];
+      const permissions = results[2].status === 'fulfilled' ? results[2].value : null;
+      setSnapshot({ companies, plans, permissions, loadedAt: new Date() });
+      if (failed.length === results.length) {
+        setError('Não foi possível carregar a configuração. Verifique suas permissões e tente novamente.');
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível carregar a configuração.');
     } finally { setLoading(false); setRefreshing(false); }

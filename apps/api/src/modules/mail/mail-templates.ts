@@ -54,6 +54,14 @@ export function emailVerificationEmail(input: { name: string; url: string }): Ma
   };
 }
 
+export function emailVerificationCodeEmail(input: { name: string; code: string; minutes: number }): MailContent {
+  return {
+    subject: 'Seu código de confirmação — Innovation RH Connect',
+    html: layout('Confirme seu e-mail', `<p>Olá, ${escapeHtml(input.name)}.</p><p>Use este código para confirmar que o seu e-mail é válido:</p><p style="margin:20px 0;font-size:30px;letter-spacing:8px;font-weight:800;color:#4c1d95">${escapeHtml(input.code)}</p><p style="font-size:12px;color:#666">O código expira em ${input.minutes} minutos.</p>`),
+    text: `Olá, ${input.name}.\n\nSeu código de confirmação é: ${input.code}\nEle expira em ${input.minutes} minutos.\n`,
+  };
+}
+
 export function userInviteEmail(input: { name: string; company: string; loginUrl: string; invitedBy?: string }): MailContent {
   return {
     subject: `Você foi convidado para ${input.company} — Innovation RH Connect`,
