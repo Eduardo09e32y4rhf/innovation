@@ -82,7 +82,7 @@ test('idioma fecha ao selecionar, clicar fora e pressionar ESC', async ({ page }
   const open = page.getByRole('button', { name: /Selecionar idioma/ });
   await open.click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toBeVisible(); await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
-  await open.click(); await page.getByRole('heading', { name: /Seu talento/ }).click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
+  await open.click(); await page.mouse.click(12, (page.viewportSize()?.height ?? 844) - 12); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
   await open.click(); await page.getByRole('option', { name: /Português/ }).click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
 });
 
