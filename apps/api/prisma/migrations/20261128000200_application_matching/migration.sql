@@ -1,4 +1,4 @@
-﻿ALTER TABLE "Job"
+ALTER TABLE "Job"
   ADD COLUMN "salaryTarget" INTEGER,
   ADD COLUMN "matchWeights" JSONB,
   ADD COLUMN "urgency" TEXT NOT NULL DEFAULT 'NORMAL',
