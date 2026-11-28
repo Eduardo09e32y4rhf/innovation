@@ -194,8 +194,8 @@ jobs:
           if [ -n "$files" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        if: steps.dependency-files.outputs.changed == 'true'
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        if: steps.dependency-files.outputs.changed == 'true'
         with: { fail-on-severity: moderate }
 
   browser-e2e:
