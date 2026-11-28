@@ -38,6 +38,7 @@ test.describe('rotas públicas em todos os tamanhos de tela', () => {
   });
   for (const rota of ROTAS_PUBLICAS) {
     test(`${rota}`, async ({ page }, testInfo) => {
+      test.setTimeout(90_000); // cinco larguras podem esperar até 8 s cada pela rede ociosa
       for (const tela of TELAS) await checar(page, rota, tela, testInfo);
     });
   }
