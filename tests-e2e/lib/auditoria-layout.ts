@@ -45,9 +45,10 @@ export async function auditar(page: Page): Promise<{ falhas: Achado[]; avisos: A
     if (cortados.length) falhas.push({ tipo: 'controle cortado', detalhe: `${cortados.length} controle(s) saem da tela: ${cortados.slice(0, 5).map(nome).join(' | ')}` });
 
     if (larguraTela <= 820) {
-      const pequenos = interativos.filter((el) => { const r = el.getBoundingClientRect(); const bloco = getComputedStyle(el).display; return bloco !== 'inline' && (r.width < 24 || r.height < 24); });
+      const alvoToque = (el: Element) => el.closest('label') ?? (el instanceof HTMLInputElement ? el.labels?.[0] : null) ?? el;
+      const pequenos = interativos.filter((el) => { const r = alvoToque(el).getBoundingClientRect(); const bloco = getComputedStyle(alvoToque(el)).display; return bloco !== 'inline' && (r.width < 24 || r.height < 24); });
       if (pequenos.length) falhas.push({ tipo: 'alvo de toque minúsculo', detalhe: `${pequenos.length} controle(s) menores que 24x24 px: ${pequenos.slice(0, 5).map(nome).join(' | ')}` });
-      const medios = interativos.filter((el) => { const r = el.getBoundingClientRect(); return getComputedStyle(el).display !== 'inline' && r.width >= 24 && r.height >= 24 && (r.width < 44 || r.height < 44); });
+      const medios = interativos.filter((el) => { const alvo = alvoToque(el); const r = alvo.getBoundingClientRect(); return getComputedStyle(alvo).display !== 'inline' && r.width >= 24 && r.height >= 24 && (r.width < 44 || r.height < 44); });
       if (medios.length) avisos.push({ tipo: 'alvo de toque abaixo de 44 px', detalhe: `${medios.length} controle(s), ex.: ${medios.slice(0, 3).map(nome).join(' | ')}` });
     }
     return { falhas, avisos };
