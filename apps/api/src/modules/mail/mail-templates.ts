@@ -71,3 +71,16 @@ export function securityAlertEmail(input: { name: string; title: string; detail:
     text: `Olá, ${input.name}.\n\n${input.title}\n${input.detail}\n${when}${where ? `\n${where}` : ''}\n\nSe não foi você, troque sua senha imediatamente.`,
   };
 }
+
+export function candidateAssessmentStageEmail(input: { name: string; stage: 'ESSAY' | 'PREFERENCES'; url: string }): MailContent {
+  const essay = input.stage === 'ESSAY';
+  const title = essay ? 'Sua redação está liberada' : 'Sua próxima etapa está liberada';
+  const detail = essay
+    ? 'Você concluiu Português e Matemática. Agora, acesse o portal para escrever uma redação de pelo menos 150 palavras. Ela fica privada e só é compartilhada com empresas se você autorizar.'
+    : 'Você concluiu a redação. Os questionários de preferências de trabalho e rotina profissional já estão disponíveis no portal. Eles não são diagnóstico psicológico nem geram reprovação automática.';
+  return {
+    subject: `${title} — Innovation RH Connect`,
+    html: layout(title, `<p>Olá, ${escapeHtml(input.name)}.</p><p>${escapeHtml(detail)}</p>`, { label: 'Continuar no portal do candidato', url: input.url }),
+    text: `Olá, ${input.name}.\n\n${detail}\n\nAcesse o portal: ${input.url}`,
+  };
+}

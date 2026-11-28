@@ -1,6 +1,6 @@
 // Server-only, original educational items. Never import this file from the web app.
 export type BankQuestion = { id: string; subject: 'PORTUGUESE' | 'MATH'; topic: string; text: string; options: string[]; correct: number; explanation: string };
-export const BANK_VERSION = 1;
+export const BANK_VERSION = 2;
 const bank: BankQuestion[] = [];
 function add(subject: BankQuestion['subject'], topic: string, text: string, answer: string, distractors: string[], explanation: string) {
   const index = bank.length;

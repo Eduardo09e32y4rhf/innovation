@@ -1466,6 +1466,7 @@ model Job {
   company      Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
   pipeline     HiringPipeline? @relation(fields: [pipelineId], references: [id], onDelete: SetNull)
   applications Application[]
+  candidatePortalAssessments CandidatePortalAssessment[]
   questions    JobQuestion[]
   criteria     JobCriterion[]
   candidateSaves CandidateSavedJob[]
@@ -4046,6 +4047,8 @@ model CandidateAccount {
 model CandidatePortalAssessment {
   id          String   @id @default(uuid()) @db.Uuid
   accountId   String   @db.Uuid
+  jobId       String?  @db.Uuid
+  sourceAssessmentId String? @db.Uuid
   kind        String
   bankVersion Int      @default(1)
   questions   Json
@@ -4056,11 +4059,15 @@ model CandidatePortalAssessment {
   score       Int?
   shareConsent Boolean @default(false)
   completedAt DateTime?
+  notificationSentAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   account CandidateAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  job Job? @relation(fields: [jobId], references: [id], onDelete: Cascade)
 
-  @@unique([accountId, kind])
+  @@unique([accountId, jobId, kind])
+  @@index([accountId, kind, status, completedAt])
+  @@index([jobId, status])
 }
 
 model CandidateSavedJob {

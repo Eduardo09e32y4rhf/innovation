@@ -1,3 +1,5 @@
+import { shortJobPath } from './job-ref';
+
 /**
  * Feed de vagas abertas por empresa para portais (RS-R-06).
  *  - XML no formato do Indeed "Job Sync XML feed" (raiz <source>, um <job> por vaga; descricao sem HTML; sem entidades HTML).
@@ -25,7 +27,6 @@ export function plainText(html: string): string {
   return String(html ?? '').replace(/<\s*br\s*\/?>/gi, '\n').replace(/<\/(p|li|div|h\d)>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
-
 export function splitLocation(location: string | null | undefined): { city: string; state: string } {
   const text = String(location ?? '').trim();
   if (!text) return { city: '', state: '' };
@@ -39,7 +40,7 @@ const isRemote = (job: FeedJob) => ['REMOTO', 'REMOTE'].includes(String(job.work
 const iso = (value: Date | string | null) => (value ? new Date(value).toISOString() : null);
 
 export const companyBase = (company: FeedCompany, appBase: string) => `${appBase}/carreiras/${encodeURIComponent(company.slug || company.id)}`;
-export const jobUrl = (company: FeedCompany, job: FeedJob, appBase: string, src?: string) => `${companyBase(company, appBase)}/${encodeURIComponent(job.id)}${src ? `?src=${src}` : ''}`;
+export const jobUrl = (_company: FeedCompany, job: FeedJob, appBase: string, src?: string) => `${appBase.replace(/\/+$/, '')}${shortJobPath(job.id)}${src ? `?src=${encodeURIComponent(src)}` : ''}`;
 
 export function salaryText(job: FeedJob): string {
   if (job.salaryHidden) return '';

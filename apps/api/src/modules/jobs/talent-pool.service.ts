@@ -7,6 +7,7 @@ import { MailService } from '../mail/mail.service';
 import { JobsStorageService } from './jobs-storage.service';
 import { candidateInviteEmail } from './recruitment-mails';
 import { highestEducation, sanitizeEducation, sanitizeExperience, sanitizeSkills, talentCard, DRIVER_LICENSE_CATEGORIES, EDUCATION_LEVELS } from './candidate-account.rules';
+import { shortJobPath } from './job-ref';
 
 const appBase = () => (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/$/, '');
 /** Limite diário de convites por empresa: o banco de talentos não pode virar disparador de mensagens. */
@@ -108,7 +109,7 @@ export class TalentPoolService {
     await this.prisma.candidateProfileView.create({ data: { accountId: account.id, companyId, userId, kind: 'INVITE' } });
     let emailSent = true;
     try {
-      await this.mail.send(account.email, candidateInviteEmail({ name: account.name || 'candidato', company: job.company.name, jobTitle: job.title, message, jobUrl: `${appBase()}/carreiras/${companyId}/${job.id}`, accountUrl: `${appBase()}/carreiras/conta` }));
+      await this.mail.send(account.email, candidateInviteEmail({ name: account.name || 'candidato', company: job.company.name, jobTitle: job.title, message, jobUrl: `${appBase()}${shortJobPath(job.id)}`, accountUrl: `${appBase()}/carreiras/conta` }));
     } catch (error) {
       emailSent = false;
       this.logger.error(`Falha ao enviar convite: ${error instanceof Error ? error.message : error}`);

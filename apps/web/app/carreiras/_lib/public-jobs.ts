@@ -378,15 +378,22 @@ export async function getAllPublicJobs(): Promise<{ companies: PublicCompany[]; 
   return { companies, jobs };
 }
 
-export async function getPublicJob(companyId: string, jobId: string): Promise<PublicJob> {
+export async function getPublicJobById(jobId: string): Promise<PublicJob> {
   const payload = await fetchPublic(`/public/jobs/${encodeURIComponent(jobId)}`);
   const record = asRecord(payload);
-  const job = normalizeJob(record?.job ?? payload, companyId);
+  const jobRecord = asRecord(record?.job) ?? asRecord(payload);
+  const fallbackCompanyId = optionalString(jobRecord?.companyId) ?? optionalString(asRecord(jobRecord?.company)?.id) ?? 'catalog';
+  const job = normalizeJob(jobRecord ?? payload, fallbackCompanyId);
 
   if (!job || job.status !== 'OPEN') {
     throw new CareersApiError(404, 'Esta vaga não está disponível para candidaturas.');
   }
 
+  return job;
+}
+
+export async function getPublicJob(companyId: string, jobId: string): Promise<PublicJob> {
+  const job = await getPublicJobById(jobId);
   if (job.companyId !== companyId && job.company?.slug !== companyId) {
     throw new CareersApiError(404, 'Esta vaga não pertence à empresa informada.');
   }

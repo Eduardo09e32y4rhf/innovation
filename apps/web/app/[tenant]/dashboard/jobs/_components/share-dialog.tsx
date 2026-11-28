@@ -8,12 +8,13 @@ import { Button, Modal } from '@/app/components/ui';
 import { buildPosterHtml } from './poster-html';
 import { EMPLOYMENT_TYPE_LABEL, WORK_MODE_LABEL } from '../types';
 import { useWorkspace } from '../../_components/shell-v2/workspace-context';
+import { shortJobPath } from '@/app/carreiras/_lib/job-ref';
 
 export interface ShareableJob { id: string; companyId: string; companyName?: string; location?: string | null; workMode?: string | null; employmentType?: string | null; title: string; isInternal?: boolean; confidential?: boolean; status?: string }
 
 /** Link certo para cada tipo de vaga: interna usa a pagina de matricula + CPF; externa e confidencial, a pagina publica. */
 export function jobPublicUrl(job: ShareableJob, origin = typeof window !== 'undefined' ? window.location.origin : '') {
-  return job.isInternal ? `${origin}/carreiras/interna/${job.id}` : `${origin}/carreiras/${job.companyId}/${job.id}`;
+  return job.isInternal ? `${origin}/carreiras/interna/${job.id}` : `${origin}${shortJobPath(job.id)}`;
 }
 
 /** Link + QR code da vaga numa janela. */

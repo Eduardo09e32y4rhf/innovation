@@ -6,6 +6,11 @@ export const ASSESSMENT_KINDS = ['PORTUGUESE', 'MATH', 'ESSAY', 'CULTURE', 'WORK
 export type AssessmentKind = typeof ASSESSMENT_KINDS[number];
 export const ASSESSMENT_LABELS: Record<AssessmentKind, string> = { PORTUGUESE: 'Português', MATH: 'Matemática', ESSAY: 'Redação', CULTURE: 'Fit cultural: preferências de trabalho', WORK_STYLE: 'Questionário de rotina profissional' };
 export const REQUIRED_ASSESSMENTS: AssessmentKind[] = ['PORTUGUESE', 'MATH', 'ESSAY'];
+export const ASSESSMENT_PREREQUISITES: Partial<Record<AssessmentKind, AssessmentKind[]>> = {
+  ESSAY: ['PORTUGUESE', 'MATH'],
+  CULTURE: ['ESSAY'],
+  WORK_STYLE: ['ESSAY'],
+};
 export const ESSAY_PROMPT = 'Como a comunicação clara e a colaboração podem ajudar uma equipe a resolver um problema no trabalho? Apresente uma situação hipotética, proponha ações e explique os resultados esperados. Escreva de 150 a 600 palavras, sem incluir nomes reais, documentos ou informações confidenciais.';
 export const ESSAY_RUBRIC = ['Adequação ao tema', 'Clareza e organização das ideias', 'Argumentação e exemplos', 'Coesão e coerência', 'Ortografia e concordância'];
 export type AssessmentQuestion = { id: string; text: string; options: string[]; correct?: number; topic?: string };
@@ -28,8 +33,8 @@ export function selectAssessmentQuestions(kind: AssessmentKind): AssessmentQuest
   const available = QUESTION_BANK.filter(item => item.subject === kind);
   // Cover multiple topics instead of allowing one repeated topic to dominate.
   const topics = shuffle([...new Set(available.map(item => item.topic))]);
-  const selected = topics.slice(0, 20).map(topic => shuffle(available.filter(item => item.topic === topic))[0]);
-  if (selected.length < 20) selected.push(...shuffle(available.filter(item => !selected.includes(item))).slice(0, 20 - selected.length));
+  const selected = topics.slice(0, 10).map(topic => shuffle(available.filter(item => item.topic === topic))[0]);
+  if (selected.length < 10) selected.push(...shuffle(available.filter(item => !selected.includes(item))).slice(0, 10 - selected.length));
   return shuffle(selected).map(item => {
     const order = shuffle([0, 1, 2, 3, 4]);
     return { id: item.id, text: item.text, topic: item.topic, options: order.map(index => item.options[index]), correct: order.indexOf(item.correct) };

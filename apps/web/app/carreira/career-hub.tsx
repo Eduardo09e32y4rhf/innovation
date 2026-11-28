@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -9,6 +9,7 @@ import { profileStrength } from '@/app/carreiras/_lib/profile-insights';
 import { jobLocationLine } from '@/app/carreiras/_lib/job-presentation';
 import { readableJobTags } from '@/app/carreiras/_lib/jobTagLabels';
 import { useSavedJobs } from '@/app/carreiras/_lib/use-candidate-state';
+import { shortJobPath } from '@/app/carreiras/_lib/job-ref';
 
 const card = 'rounded-2xl border border-[#e9e4f1] bg-white p-5 shadow-sm sm:p-6';
 const button = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-[#5B2BD6] px-4 text-sm font-semibold text-white hover:bg-[#4720ad] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B2BD6]';
@@ -89,7 +90,7 @@ export function CareerHub() {
       <div className="mt-3 flex flex-wrap gap-2">{profile.skills.slice(0, 4).map(skill => <span key={skill} className="rounded-full bg-slate-100 px-3 py-1 text-sm">{skill}</span>)}{profile.skills.length > 4 && <span className="rounded-full bg-slate-100 px-3 py-1 text-sm">+{profile.skills.length - 4}</span>}</div>
     </section>
 
-    <section className={card}><h2 className="text-lg font-bold">Avaliações obrigatórias</h2><p className="mt-2 text-sm text-slate-600">Conclua português, matemática e redação para liberar o envio de candidaturas.</p><Link href="/carreira/avaliacoes" className={`${button} mt-4`}>Acessar avaliações</Link></section>
+    <section className={card}><h2 className="text-lg font-bold">Avaliações obrigatórias</h2><p className="mt-2 text-sm text-slate-600">As avaliações são vinculadas a cada vaga. Você poderá reutilizar respostas por seis meses, e responderá as perguntas próprias de cada empresa ao se candidatar.</p><Link href="/carreiras" className={`${button} mt-4`}>Escolher uma vaga</Link></section>
 
     <section aria-labelledby="strength-title" className={card}>
       <div className="flex flex-wrap items-center gap-4">
@@ -121,7 +122,7 @@ export function CareerHub() {
           <h3 className="mt-4 break-words text-lg font-bold">{job.title}</h3><p className="mt-2 text-sm leading-relaxed text-slate-600">{jobLocationLine(job)}</p>
           {!!tags.length && <div className="mt-3 flex flex-wrap gap-2">{tags.map(tag => <span key={tag} className="rounded-full bg-slate-100 px-3 py-1 text-sm">{tag}</span>)}</div>}
           {job.match.hasProfile && <button type="button" onClick={() => setSelected(job)} className={`mt-4 min-h-11 self-start rounded-xl px-3 text-left text-sm font-semibold ${job.match.score >= 70 ? 'bg-violet-50 text-[#5B2BD6]' : 'bg-slate-100 text-slate-600'}`}>{job.match.score}% · {job.match.score >= 85 ? 'Alta compatibilidade' : job.match.score >= 70 ? 'Boa compatibilidade' : 'Compatibilidade parcial'}</button>}
-          <Link href={`/carreiras/${encodeURIComponent(job.companyId)}/${encodeURIComponent(job.id)}`} className={`${button} mt-5`}>Ver vaga</Link>
+          <Link href={shortJobPath(job.id)} className={`${button} mt-5`}>Ver vaga</Link>
         </article>;
       })}</div> : !error && <div className={card}><p>{view === 'recommended' ? 'Complete seu perfil para ver vagas melhores' : view === 'saved' ? 'Você ainda não salvou vagas.' : 'Nenhuma vaga aberta no momento.'}</p>{view === 'recommended' && <Link href="/carreira/perfil" className={`${button} mt-4`}>Completar meu perfil</Link>}</div>}
     </section>

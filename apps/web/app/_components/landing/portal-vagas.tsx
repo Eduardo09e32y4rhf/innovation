@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, Briefcase, MapPin, Search } from 'lucide-reac
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { employmentTypeLabel, getPublicJobsCatalog, workModeLabel, type PublicJob } from '../../carreiras/_lib/public-jobs';
+import { shortJobPath } from '../../carreiras/_lib/job-ref';
 import { useI18n } from '@/app/contexts/I18nContext';
 
 /**
@@ -63,7 +64,7 @@ export function PortalVagas() {
           {shown.map((job, index) => {
             const meta = [job.location, workModeLabel(job.workMode), job.employmentType ? employmentTypeLabel(job.employmentType) : null].filter(Boolean).map((value) => value ? t(value) : value).join(' · ');
             return <li key={job.id}>
-              <Link href={`/carreiras/${job.companyId}/${job.id}`} className="group flex items-center gap-4 rounded-2xl border border-[#e9e5f0] bg-white p-4 shadow-[0_6px_20px_#482d6b0a] transition hover:-translate-y-0.5 hover:border-[#c7b0ed] hover:shadow-[0_14px_30px_#482d6b18]" style={{ transform: `rotate(${index % 2 ? 0.4 : -0.4}deg)` }}>
+              <Link href={shortJobPath(job.id)} className="group flex items-center gap-4 rounded-2xl border border-[#e9e5f0] bg-white p-4 shadow-[0_6px_20px_#482d6b0a] transition hover:-translate-y-0.5 hover:border-[#c7b0ed] hover:shadow-[0_14px_30px_#482d6b18]" style={{ transform: `rotate(${index % 2 ? 0.4 : -0.4}deg)` }}>
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-[#e6dcf4] bg-[#f1ecfa] text-lg font-bold text-[#7240da]">{(job.company?.name ?? job.title).charAt(0).toUpperCase()}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold">{job.title}</span>

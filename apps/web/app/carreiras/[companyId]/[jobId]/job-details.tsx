@@ -14,9 +14,10 @@ import { hasUntranslatedJobContent, hasUntranslatedQuestionContent, translatedJo
 import { PortalFooter } from '../../_components/portal-chrome';
 import { candidateApi, getCandidateToken, type CandidateProfile } from '../../_lib/candidate-api';
 import {
-  applyToPublicJob, CareersApiError, employmentTypeLabel, getPublicJob, isValidInternationalPhoneInput, jobPostingJsonLd, publicSalaryLabel, readTrafficSource, trackedJobUrl, validateResume, workModeLabel,
+  applyToPublicJob, CareersApiError, employmentTypeLabel, getPublicJob, getPublicJobById, isValidInternationalPhoneInput, jobPostingJsonLd, publicSalaryLabel, readTrafficSource, trackedJobUrl, validateResume, workModeLabel,
   type PublicJob, type PublicQuestion,
 } from '../../_lib/public-jobs';
+import { shortJobPath } from '../../_lib/job-ref';
 
 const EMPTY = { name: '', email: '', phone: '', linkedinUrl: '', coverLetter: '', website: '', consent: false, gender: '', race: '', pcd: '', talentPoolOptIn: false, sensitiveConsent: false };
 type Answers = Record<string, string | string[]>;
@@ -84,7 +85,7 @@ export function QuestionField({ question, value, error, onChange }: { question: 
   );
 }
 
-export function JobDetails({ companyId, jobId }: { companyId: string; jobId: string }) {
+export function JobDetails({ companyId, jobId }: { companyId?: string; jobId: string }) {
   const { t } = useI18n();
   const { language } = useLanguage();
   const [job, setJob] = useState<PublicJob | null>(null);
@@ -118,7 +119,7 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
 
   useEffect(() => {
     let active = true; setLoading(true); setLoadError(''); setJob(null);
-    getPublicJob(companyId, jobId).then((result) => { if (active) setJob(result); })
+    (companyId ? getPublicJob(companyId, jobId) : getPublicJobById(jobId)).then((result) => { if (active) setJob(result); })
       .catch((cause) => { if (active) setLoadError(cause instanceof Error ? cause.message : 'Não foi possível carregar esta vaga.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -126,9 +127,9 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
   useEffect(() => {
     if (!getCandidateToken()) { setAccountLoading(false); return; }
     let active = true; setAccountLoading(true); setAssessmentError('');
-    candidateApi.me().then((result) => { if (active) setAccount(result); return candidateApi.assessments(); }).then(rows => { if (active) setAssessmentsComplete(['PORTUGUESE', 'MATH', 'ESSAY'].every(kind => rows.some(row => row.kind === kind && row.status === 'COMPLETED'))); }).catch(() => { if (active) { setAssessmentsComplete(false); setAssessmentError('Não foi possível verificar as avaliações. Tente novamente.'); } }).finally(() => { if (active) setAccountLoading(false); });
+    candidateApi.me().then((result) => { if (active) setAccount(result); return candidateApi.assessments(jobId); }).then(rows => { if (active) setAssessmentsComplete(['PORTUGUESE', 'MATH', 'ESSAY'].every(kind => rows.some(row => row.kind === kind && row.status === 'COMPLETED'))); }).catch(() => { if (active) { setAssessmentsComplete(false); setAssessmentError('Não foi possível verificar as avaliações. Tente novamente.'); } }).finally(() => { if (active) setAccountLoading(false); });
     return () => { active = false; };
-  }, [accountReload]);
+  }, [accountReload, jobId]);
   useEffect(() => { setReuse('ask'); setReuseConsent(false); }, [companyId, jobId]);
   useEffect(() => { setForm(EMPTY); setAnswers({}); setResume(null); setSuccess(''); setFileError(''); setError(''); setFieldErrors({}); }, [companyId, jobId]);
   useEffect(() => { if (success) successRef.current?.focus(); }, [success]);
@@ -214,8 +215,10 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
     } finally { pending.current = false; setSubmitting(false); }
   }
 
-  const company = job?.company ?? { id: companyId, name: 'Portal de carreiras' };
-  const companyPath = '/carreiras/' + encodeURIComponent(companyId);
+  const companyKey = job?.company?.slug || job?.company?.id || companyId || '';
+  const company = job?.company ?? { id: companyKey, name: 'Portal de carreiras' };
+  const companyPath = companyKey ? `/carreiras/${encodeURIComponent(companyKey)}` : '/carreiras';
+  const currentJobPath = job ? shortJobPath(job.id) : '';
   if (loading) return <main className="min-h-screen bg-bg p-6"><p role="status">{t('Carregando oportunidade...')}</p></main>;
   if (loadError || !job) return (
     <main className="min-h-screen bg-bg px-4 py-10"><div className="card-v2 mx-auto max-w-xl space-y-4 p-6">
@@ -233,8 +236,8 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
     <div className="min-h-screen bg-[#fbfafc] text-[#241b38]">
       <a className="sr-only focus:not-sr-only focus:block focus:p-4" href="#application">{t('Ir para a candidatura')}</a>
       <header className="border-b border-[#e9e5f0]"><div className="mx-auto flex min-h-[64px] max-w-[1200px] flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-9">
-        <CareersBrand company={company} companyId={companyId} compact />
-        <nav className="flex items-center gap-2 text-[13px]"><Link className="inline-flex min-h-11 items-center rounded-lg border border-[#e9e5f0] px-3 text-[#7240da] hover:border-[#c7b0ed]" href={companyPath}>← {t('Vagas')}</Link><Link className="inline-flex min-h-11 items-center rounded-lg bg-[#7240da] px-4 font-semibold text-white hover:bg-[#5b29be]" href={account ? '/carreira' : `/carreiras/conta/entrar?next=${encodeURIComponent(`/carreiras/${companyId}/${jobId}`)}`}>{account ? t('Minha conta') : t('Login')}</Link><LanguageSwitcher /></nav>
+        <CareersBrand company={company} companyId={companyKey} compact />
+        <nav className="flex items-center gap-2 text-[13px]"><Link className="inline-flex min-h-11 items-center rounded-lg border border-[#e9e5f0] px-3 text-[#7240da] hover:border-[#c7b0ed]" href={companyPath}>← {t('Vagas')}</Link><Link className="inline-flex min-h-11 items-center rounded-lg bg-[#7240da] px-4 font-semibold text-white hover:bg-[#5b29be]" href={account ? '/carreira' : `/carreiras/conta/entrar?next=${encodeURIComponent(currentJobPath)}`}>{account ? t('Minha conta') : t('Login')}</Link><LanguageSwitcher /></nav>
       </div></header>
 
       <main className="mx-auto max-w-[1200px] space-y-5 px-4 pb-28 pt-5 sm:px-9 sm:py-6 sm:pb-6">
@@ -251,7 +254,7 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
           </div>
         </section>
 
-        <ShareBar title={displayJob?.title ?? job.title} companyName={company.name} location={job.location} salary={salary} imageUrl={company.logoUrl ?? null} />
+        <ShareBar title={displayJob?.title ?? job.title} companyName={company.name} location={job.location} salary={salary} imageUrl={company.logoUrl ?? null} sharePath={currentJobPath} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jobPostingJsonLd(displayJob ?? job, typeof window === 'undefined' ? '' : window.location.origin + window.location.pathname)).replace(/</g, '\\u003c') }} />
         <div className="flex flex-wrap gap-2">
           {job.pcd && <span className="inline-flex items-center rounded-full bg-[#e8f1fb] px-3 py-1 text-xs font-semibold text-[#1f5a96]" title={t('Vaga afirmativa para pessoas com deficiência')}>{t('Vaga PCD')}</span>}
@@ -290,8 +293,8 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
               <div className="mt-5 space-y-4 rounded-xl bg-[#f7f4fb] p-4">
                 <p className="text-sm leading-6">{t('Para se candidatar e acompanhar o processo, crie sua conta gratuita ou entre na sua conta. Seu perfil poderá ser usado em outras vagas quando você autorizar.')}</p>
                 <div className="flex flex-wrap gap-3">
-                  <Link className="inline-flex min-h-11 items-center rounded-lg bg-[#7240da] px-4 text-sm font-semibold text-white hover:bg-[#5b29be]" href={`/carreiras/conta/entrar?modo=cadastro&next=${encodeURIComponent(`/carreiras/${companyId}/${jobId}`)}`}>{t('Criar conta gratuita')}</Link>
-                  <Link className="inline-flex min-h-11 items-center rounded-lg border border-[#d5cceb] px-4 text-sm font-semibold text-[#5b29be] hover:bg-white" href={`/carreiras/conta/entrar?next=${encodeURIComponent(`/carreiras/${companyId}/${jobId}`)}`}>{t('Já tenho conta')}</Link>
+                  <Link className="inline-flex min-h-11 items-center rounded-lg bg-[#7240da] px-4 text-sm font-semibold text-white hover:bg-[#5b29be]" href={`/carreiras/conta/entrar?modo=cadastro&next=${encodeURIComponent(currentJobPath)}`}>{t('Criar conta gratuita')}</Link>
+                  <Link className="inline-flex min-h-11 items-center rounded-lg border border-[#d5cceb] px-4 text-sm font-semibold text-[#5b29be] hover:bg-white" href={`/carreiras/conta/entrar?next=${encodeURIComponent(currentJobPath)}`}>{t('Já tenho conta')}</Link>
                 </div>
               </div>
             ) : !account.completeness.complete ? (
@@ -310,9 +313,9 @@ export function JobDetails({ companyId, jobId }: { companyId: string; jobId: str
               </div>
             ) : !assessmentsComplete ? (
               <div className="mt-5 space-y-3 rounded-xl bg-amber-50 p-4">
-                <p className="text-sm font-semibold text-amber-900">Conclua português, matemática e redação antes de enviar a candidatura.</p>
+                <p className="text-sm font-semibold text-amber-900">Conclua Português, Matemática e Redação para esta vaga antes de enviar a candidatura.</p>
                 {assessmentError && <p role="alert" className="text-sm">{assessmentError}</p>}
-                <Link href="/carreira/avaliacoes" className="inline-flex min-h-11 items-center rounded-lg bg-[#7240da] px-4 text-sm font-semibold text-white">Concluir avaliações obrigatórias</Link>
+                <Link href={`/carreira/avaliacoes?jobId=${encodeURIComponent(job?.id ?? jobId)}`} className="inline-flex min-h-11 items-center rounded-lg bg-[#7240da] px-4 text-sm font-semibold text-white">Concluir avaliações desta vaga</Link>
                 <Button variant="outline" onClick={() => setAccountReload(value => value + 1)}>Verificar novamente</Button>
               </div>
             ) : reuseReady && reuse === 'ask' ? (
@@ -415,17 +418,19 @@ function ShareBar({
   location,
   salary,
   imageUrl,
+  sharePath,
 }: {
   title: string;
   companyName: string;
   location?: string | null;
   salary?: string | null;
   imageUrl?: string | null;
+  sharePath: string;
 }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
-  const base = () => (typeof window === 'undefined' ? '' : window.location.origin + window.location.pathname);
+  const base = () => (typeof window === 'undefined' ? '' : window.location.origin + sharePath);
 
   const shareMessage = (url: string) => {
     const details = [location, salary].filter(Boolean).join(' · ');

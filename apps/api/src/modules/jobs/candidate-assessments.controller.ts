@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { CandidateAuthGuard } from './candidate-account.guard';
 import { CandidateAssessmentsService } from './candidate-assessments.service';
@@ -9,11 +9,11 @@ import { SaveCandidateAssessmentDto, ShareCandidateAssessmentDto } from './dto/c
 export class CandidateAssessmentsController {
   constructor(private readonly service: CandidateAssessmentsService) {}
   @Get() @Header('Cache-Control', 'private, no-store')
-  list(@Req() request: any) { return this.service.list(request.candidateAccount.id); }
+  list(@Req() request: any, @Query('jobId', ParseUUIDPipe) jobId: string) { return this.service.list(request.candidateAccount.id, jobId); }
   @Post(':kind/start') @Throttle({ default: { limit: 15, ttl: 60000 } }) @Header('Cache-Control', 'private, no-store')
-  start(@Req() request: any, @Param('kind') kind: string) { return this.service.start(request.candidateAccount.id, kind); }
+  start(@Req() request: any, @Param('kind') kind: string, @Query('jobId', ParseUUIDPipe) jobId: string) { return this.service.start(request.candidateAccount.id, jobId, kind); }
   @Put(':kind') @Throttle({ default: { limit: 60, ttl: 60000 } }) @Header('Cache-Control', 'private, no-store')
-  save(@Req() request: any, @Param('kind') kind: string, @Body() dto: SaveCandidateAssessmentDto) { return this.service.save(request.candidateAccount.id, kind, dto); }
+  save(@Req() request: any, @Param('kind') kind: string, @Query('jobId', ParseUUIDPipe) jobId: string, @Body() dto: SaveCandidateAssessmentDto) { return this.service.save(request.candidateAccount.id, jobId, kind, dto); }
   @Put(':kind/sharing') @Header('Cache-Control', 'private, no-store')
-  share(@Req() request: any, @Param('kind') kind: string, @Body() dto: ShareCandidateAssessmentDto) { return this.service.share(request.candidateAccount.id, kind, dto.shareConsent); }
+  share(@Req() request: any, @Param('kind') kind: string, @Query('jobId', ParseUUIDPipe) jobId: string, @Body() dto: ShareCandidateAssessmentDto) { return this.service.share(request.candidateAccount.id, jobId, kind, dto.shareConsent); }
 }

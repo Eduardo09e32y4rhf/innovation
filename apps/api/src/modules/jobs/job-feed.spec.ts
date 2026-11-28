@@ -6,18 +6,21 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildJobFeedJson, buildJobFeedXml, splitLocation, type FeedJob } from './job-feed';
 import { jobBoardPublishers } from './job-board-publisher';
 import { TurnstileService } from '../../common/turnstile/turnstile.service';
+import { TurnstileGuard } from '../../common/turnstile/turnstile.guard';
+import { CandidateAuthGuard } from './candidate-account.guard';
+import { CandidateApplicationGuard } from './candidate-application.guard';
 import { JobsService } from './jobs.service';
 import { PublicJobsController } from './public-jobs.controller';
 
 const job = (over: Partial<FeedJob> = {}): FeedJob => ({
-  id: 'j1', title: 'Analista <Sr> & "Dados"', description: '<p>Linha 1</p>\nTrabalhe com ]]> dados & café', location: 'São Paulo - SP', employmentType: 'CLT', workMode: 'REMOTO',
+  id: '00000000-0000-4000-8000-000000000001', title: 'Analista <Sr> & "Dados"', description: '<p>Linha 1</p>\nTrabalhe com ]]> dados & café', location: 'São Paulo - SP', employmentType: 'CLT', workMode: 'REMOTO',
   salaryMin: 5000, salaryMax: 7000, salaryHidden: false, salaryRange: null, department: 'TI', seniority: 'Pleno', openings: 2, pcd: true,
   createdAt: new Date('2026-10-01T12:00:00Z'), deadline: new Date('2026-12-01T00:00:00Z'), requirements: ['SQL'], benefits: ['VR'], ...over,
 });
 const company = { id: 'c1', name: 'Acme & Cia', slug: 'acme' };
 
 describe('RS-R-06 feed XML no formato Indeed e feed JSON', () => {
-  const xml = buildJobFeedXml(company, [job(), job({ id: 'j2', salaryHidden: true, location: null, employmentType: 'PJ', title: 'Dev' })], 'https://app.exemplo.com', new Date('2026-10-30T10:00:00Z'));
+  const xml = buildJobFeedXml(company, [job({ id: '00000000-0000-4000-8000-000000000001' }), job({ id: '00000000-0000-4000-8000-000000000002', salaryHidden: true, location: null, employmentType: 'PJ', title: 'Dev' })], 'https://app.exemplo.com', new Date('2026-10-30T10:00:00Z'));
   it('gera o cabecalho, um <job> por vaga e escapa os caracteres especiais do XML', () => {
     expect(xml.startsWith('<?xml version="1.0" encoding="utf-8"?>')).toBe(true);
     expect(xml).toContain('<source>');
@@ -27,8 +30,9 @@ describe('RS-R-06 feed XML no formato Indeed e feed JSON', () => {
     expect(xml).toContain('<title><![CDATA[Analista <Sr> & "Dados"]]></title>');
   });
   it('campos obrigatorios, link rastreado por origem e referencia unica', () => {
-    expect(xml).toContain('<referencenumber><![CDATA[j1]]></referencenumber>');
-    expect(xml).toContain('<url><![CDATA[https://app.exemplo.com/carreiras/acme/j1?src=indeed]]></url>');
+    expect(xml).toContain('<referencenumber><![CDATA[00000000-0000-4000-8000-000000000001]]></referencenumber>');
+    expect(xml).toContain('<url><![CDATA[https://app.exemplo.com/v/');
+    expect(xml).toContain('?src=indeed]]></url>');
     expect(xml).toContain('<date><![CDATA[Thu, 01 Oct 2026 12:00:00 GMT]]></date>');
     expect(xml).toContain('<city><![CDATA[São Paulo]]></city>');
     expect(xml).toContain('<state><![CDATA[SP]]></state>');
@@ -43,9 +47,9 @@ describe('RS-R-06 feed XML no formato Indeed e feed JSON', () => {
     expect(xml).toContain('<salary></salary>');
   });
   it('JSON traz os mesmos campos e a flag PCD', () => {
-    const json = buildJobFeedJson(company, [job()], 'https://app.exemplo.com', new Date('2026-10-30T10:00:00Z'));
+    const json = buildJobFeedJson(company, [job({ id: '00000000-0000-4000-8000-000000000001' })], 'https://app.exemplo.com', new Date('2026-10-30T10:00:00Z'));
     expect(json).toMatchObject({ company: { name: 'Acme & Cia' }, generatedAt: '2026-10-30T10:00:00.000Z' });
-    expect(json.jobs[0]).toMatchObject({ id: 'j1', url: 'https://app.exemplo.com/carreiras/acme/j1', city: 'São Paulo', state: 'SP', remote: true, pcd: true, employmentType: 'FULL_TIME', validThrough: '2026-12-01T00:00:00.000Z' });
+    expect(json.jobs[0]).toMatchObject({ id: '00000000-0000-4000-8000-000000000001', url: expect.stringMatching(/^https:\/\/app\.exemplo\.com\/v\/[A-Za-z0-9_-]{22}$/), city: 'São Paulo', state: 'SP', remote: true, pcd: true, employmentType: 'FULL_TIME', validThrough: '2026-12-01T00:00:00.000Z' });
   });
   it('splitLocation reconhece "Cidade - UF", "Cidade, UF" e texto livre', () => {
     expect(splitLocation('Campinas, SP')).toEqual({ city: 'Campinas', state: 'SP' });
@@ -75,7 +79,11 @@ describe('RS-R-06 rota publica do feed (Nest + Fastify reais)', () => {
   });
   beforeAll(async () => {
     process.env.APP_URL = 'https://app.exemplo.com';
-    const moduleRef = await Test.createTestingModule({ controllers: [PublicJobsController], providers: [{ provide: TurnstileService, useValue: { verify: vi.fn() } }, { provide: JobsService, useValue: { publicJobs, publicFeed: JobsService.prototype.publicFeed } }] }).compile();
+    const moduleRef = await Test.createTestingModule({ controllers: [PublicJobsController], providers: [{ provide: TurnstileService, useValue: { verify: vi.fn() } }, { provide: JobsService, useValue: { publicJobs, publicFeed: JobsService.prototype.publicFeed } }] })
+      .overrideGuard(CandidateAuthGuard).useValue({ canActivate: () => true })
+      .overrideGuard(CandidateApplicationGuard).useValue({ canActivate: () => true })
+      .overrideGuard(TurnstileGuard).useValue({ canActivate: () => true })
+      .compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
     await app.init();
     await app.getHttpAdapter().getInstance().ready();

@@ -13,6 +13,7 @@ import { hasUntranslatedJobContent, translatedJob } from '../_lib/job-translatio
 import { useCandidateToken, useSavedJobs } from '../_lib/use-candidate-state';
 import { jobLocationLine } from '../_lib/job-presentation';
 import { readableJobTags } from '../_lib/jobTagLabels';
+import { shortJobPath } from '../_lib/job-ref';
 
 const tag = 'rounded-md bg-[#f5f3f8] px-2 py-1 text-[11px] text-[#71667e]';
 
@@ -149,7 +150,7 @@ export function CareersCatalog({ companyId, marketplace = false }: { companyId?:
             : <ul className={marketplace ? 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3' : 'grid gap-4'}>{filtered.slice((currentPage - 1) * 12, currentPage * 12).map(job => {
               const salary = publicSalaryLabel(job); const isSaved = saved.includes(job.id);
               const displayJob = translatedJob(job, language);
-              const href = '/carreiras/' + encodeURIComponent(companyId || job.companyId) + '/' + encodeURIComponent(job.id);
+              const href = shortJobPath(job.id);
               return <li key={job.id}><article className="rounded-[14px] border border-[#e9e5f0] bg-white p-5 transition hover:border-[#c7b0ed] hover:shadow-[0_8px_22px_#482d6b10] sm:p-6">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3 text-[11px] text-[#736d80]">{job.company ? <CareersLogo company={job.company} /> : <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[9px] border border-[#e6dcf4] bg-[#f1ecfa] font-bold text-[#7240da]">{(job.company?.name ?? company.name).charAt(0)}</span>}<span className="truncate">{job.company?.name || company.name}</span></div>
