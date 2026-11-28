@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const API_SOURCE = resolve(process.cwd(), 'apps/api/src');
@@ -20,7 +20,7 @@ describe('contrato HTTP das integrações externas', () => {
       .filter((file) => relative(API_SOURCE, file).split(sep).join('/') !== CENTRAL_OUTBOUND)
       .flatMap((file) => {
         const source = readFileSync(file, 'utf8');
-        return /\\bfetch\\s*\\(/.test(source) ? [relative(API_SOURCE, file)] : [];
+        return /\bfetch\s*\(/.test(source) ? [relative(API_SOURCE, file)] : [];
       });
 
     expect(directFetches).toEqual([]);
