@@ -9,7 +9,9 @@ import { SaveCandidateAssessmentDto, ShareCandidateAssessmentDto } from './dto/c
 export class CandidateAssessmentsController {
   constructor(private readonly service: CandidateAssessmentsService) {}
   @Get() @Header('Cache-Control', 'private, no-store')
-  list(@Req() request: any, @Query('jobId', ParseUUIDPipe) jobId: string) { return this.service.list(request.candidateAccount.id, jobId); }
+  list(@Req() request: any, @Query('jobId', ParseUUIDPipe) jobId: string, @Query('preview') preview?: string) {
+    return this.service.list(request.candidateAccount.id, jobId, preview !== '1');
+  }
   @Post(':kind/start') @Throttle({ default: { limit: 15, ttl: 60000 } }) @Header('Cache-Control', 'private, no-store')
   start(@Req() request: any, @Param('kind') kind: string, @Query('jobId', ParseUUIDPipe) jobId: string) { return this.service.start(request.candidateAccount.id, jobId, kind); }
   @Put(':kind') @Throttle({ default: { limit: 60, ttl: 60000 } }) @Header('Cache-Control', 'private, no-store')

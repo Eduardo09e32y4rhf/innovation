@@ -25,10 +25,10 @@ function database() {
     updateMany: vi.fn(async ({ where, data }: any) => { const row = [...records.values()].find(value => matches(value, where)); if (!row) return { count: 0 }; Object.assign(row, data, data.revision ? { revision: row.revision + data.revision.increment } : {}); return { count: 1 }; }),
     findMany: vi.fn(async ({ where }: any) => [...records.values()].filter(row => matches(row, where))),
   };
-  const prisma: any = { candidatePortalAssessment: delegate, application: { findFirst: vi.fn(async () => null) }, candidateAccount: { findUnique: vi.fn(async () => ({ id: 'a', email: 'candidato@example.com', name: 'Candidato', verifiedAt: new Date() })) } };
+  const prisma: any = { job: { findFirst: vi.fn(async () => ({ id: true })) }, candidatePortalAssessment: delegate, application: { findFirst: vi.fn(async () => null) }, candidateAccount: { findUnique: vi.fn(async () => ({ id: 'a', email: 'candidato@example.com', name: 'Candidato', verifiedAt: new Date() })) } };
   const mail = { send: vi.fn(async () => ({ sent: true, provider: 'resend' })) };
   const core = new CandidateAssessmentsService(prisma, mail as any);
-  const forJob = (jobId = 'job-1') => ({
+  const forJob = (jobId = '00000000-0000-4000-8000-000000000001') => ({
     list: (accountId: string) => core.list(accountId, jobId), start: (accountId: string, kind: string) => core.start(accountId, jobId, kind),
     save: (accountId: string, kind: string, dto: any) => core.save(accountId, jobId, kind, dto), share: (accountId: string, kind: string, consent: boolean) => core.share(accountId, jobId, kind, consent),
     sharedForApplication: (companyId: string, applicationId: string) => core.sharedForApplication(companyId, applicationId),
@@ -84,6 +84,36 @@ describe('banco educacional', () => {
 });
 
 describe('persistência e privacidade das avaliações', () => {
+  it('visitar a página pública mostra o progresso sem criar tentativas nem enviar avisos', async () => {
+    const { core, service, records, mail } = database();
+    const secondJob = '00000000-0000-4000-8000-000000000002';
+    await completeBasicTests(service, 'a');
+    const count = records.size;
+    mail.send.mockClear();
+    const preview = await core.list('a', secondJob, false);
+    expect(preview.find(row => row.kind === 'MATH')).toMatchObject({ status: 'COMPLETED', reused: true, shareConsent: false });
+    expect(records.size).toBe(count);
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+  it('reaproveita provas em vaga já visitada e preserva o rascunho iniciado nela', async () => {
+    const { service, forJob } = database();
+    const second = forJob('00000000-0000-4000-8000-000000000002');
+    await second.list('a');
+    const draft = await second.start('a', 'MATH');
+    await completeBasicTests(service, 'a');
+    const rows = await second.list('a');
+    expect(rows.find(row => row.kind === 'PORTUGUESE')).toMatchObject({ status: 'COMPLETED', reused: true, shareConsent: false });
+    expect((await second.start('a', 'MATH')).id).toBe(draft.id);
+    expect(rows.find(row => row.kind === 'MATH')?.status).toBe('IN_PROGRESS');
+  });
+
+  it('não cria avaliações para uma vaga inexistente', async () => {
+    const { service, prisma, records } = database();
+    prisma.job.findFirst.mockResolvedValue(null);
+    await expect(service.list('a')).rejects.toThrow('Vaga não encontrada');
+    await expect(service.start('a', 'MATH')).rejects.toThrow('Vaga não encontrada');
+    expect(records.size).toBe(0);
+  });
   it('libera redação após Português e Matemática e preferências após redação', async () => {
     const { service, mail } = database();
     await expect(service.start('a', 'ESSAY')).rejects.toThrow('etapas anteriores');
@@ -99,6 +129,9 @@ describe('persistência e privacidade das avaliações', () => {
     await service.save('a', 'ESSAY', { revision: 0, answers: {}, essay: 'palavra '.repeat(150), complete: true, shareConsent: false });
     expect(mail.send).toHaveBeenCalledTimes(2);
     expect((await service.list('a')).find(item => item.kind === 'CULTURE')?.available).toBe(true);
+    await service.start('a', 'CULTURE');
+    await service.list('a');
+    expect(mail.send).toHaveBeenCalledTimes(2);
     expect((await service.start('a', 'WORK_STYLE')).questions).toHaveLength(12);
     expect(essay.questions).toHaveLength(0);
   });
@@ -106,7 +139,7 @@ describe('persistência e privacidade das avaliações', () => {
     const { service, forJob, records } = database();
     await completeBasicTests(service, 'a'); await completeEssay(service, 'a');
     const first = await service.list('a');
-    const secondJob = forJob('job-2');
+    const secondJob = forJob('00000000-0000-4000-8000-000000000002');
     const reused = await secondJob.list('a');
     for (const kind of ['PORTUGUESE', 'MATH', 'ESSAY']) {
       expect(reused.find(item => item.kind === kind)).toMatchObject({ status: 'COMPLETED', reused: true, shareConsent: false });
@@ -115,13 +148,13 @@ describe('persistência e privacidade das avaliações', () => {
     expect((await service.list('a')).find(item => item.kind === 'ESSAY')?.shareConsent).toBe(false);
     expect((await secondJob.list('a')).find(item => item.kind === 'ESSAY')?.shareConsent).toBe(true);
     for (const row of records.values()) if (row.status === 'COMPLETED') row.completedAt = new Date(Date.now() - 7 * 31 * 86_400_000);
-    const expired = await forJob('job-3').list('a');
+    const expired = await forJob('00000000-0000-4000-8000-000000000003').list('a');
     expect(expired.find(item => item.kind === 'PORTUGUESE')).toMatchObject({ status: 'NOT_STARTED', reused: false });
     expect(first.find(item => item.kind === 'ESSAY')?.status).toBe('COMPLETED');
   });
   it('bloqueia candidaturas sem sessão, e-mail confirmado ou qualquer uma das três provas e não exige nota mínima', async () => {
     const list = vi.fn(); const guard = new CandidateApplicationGuard({ list } as any);
-    const context = (account: unknown) => ({ switchToHttp: () => ({ getRequest: () => ({ candidateAccount: account, params: { jobId: 'job-1' } }) }) }) as any;
+    const context = (account: unknown) => ({ switchToHttp: () => ({ getRequest: () => ({ candidateAccount: account, params: { jobId: '00000000-0000-4000-8000-000000000001' } }) }) }) as any;
     await expect(guard.canActivate(context(null))).rejects.toThrow();
     await expect(guard.canActivate(context({ id: 'a', verifiedAt: null }))).rejects.toThrow('Confirme');
     const required = ['PORTUGUESE', 'MATH', 'ESSAY'].map(kind => ({ kind, status: 'COMPLETED', score: 0 }));
@@ -151,7 +184,7 @@ describe('persistência e privacidade das avaliações', () => {
   });
   it('duas abas não sobrescrevem respostas e uma prova concluída não aceita reenvio', async () => {
     const { service, records } = database(); await service.start('a', 'MATH');
-    const row = records.get('a:job-1:MATH'); const answers = Object.fromEntries(row.questions.map((q: any) => [q.id, q.correct]));
+    const row = records.get('a:00000000-0000-4000-8000-000000000001:MATH'); const answers = Object.fromEntries(row.questions.map((q: any) => [q.id, q.correct]));
     const payload = { revision: 0, answers, essay: '', complete: true, shareConsent: false };
     const writes = await Promise.allSettled([service.save('a', 'MATH', payload), service.save('a', 'MATH', payload)]);
     expect(writes.filter(r => r.status === 'fulfilled')).toHaveLength(1);
@@ -175,7 +208,7 @@ describe('persistência e privacidade das avaliações', () => {
     prisma.application.findFirst.mockResolvedValue({ portalAccountId: null });
     expect(await service.sharedForApplication('company', 'app')).toEqual([]);
     expect(prisma.candidateAccount.findUnique).not.toHaveBeenCalled();
-    prisma.application.findFirst.mockResolvedValue({ portalAccountId: 'a', jobId: 'job-1' }); prisma.candidateAccount.findUnique.mockResolvedValue({ id: 'a', verifiedAt: new Date() });
+    prisma.application.findFirst.mockResolvedValue({ portalAccountId: 'a', jobId: '00000000-0000-4000-8000-000000000001' }); prisma.candidateAccount.findUnique.mockResolvedValue({ id: 'a', verifiedAt: new Date() });
     await completeBasicTests(service, 'a'); await completeEssay(service, 'a');
     const row = await service.start('a', 'CULTURE');
     await service.save('a', 'CULTURE', { revision: 0, answers: Object.fromEntries(row.questions.map(q => [q.id, 2])), essay: '', complete: true, shareConsent: true });

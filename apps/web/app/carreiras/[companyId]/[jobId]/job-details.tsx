@@ -127,7 +127,7 @@ export function JobDetails({ companyId, jobId }: { companyId?: string; jobId: st
   useEffect(() => {
     if (!getCandidateToken()) { setAccountLoading(false); return; }
     let active = true; setAccountLoading(true); setAssessmentError('');
-    candidateApi.me().then((result) => { if (active) setAccount(result); return candidateApi.assessments(jobId); }).then(rows => { if (active) setAssessmentsComplete(['PORTUGUESE', 'MATH', 'ESSAY'].every(kind => rows.some(row => row.kind === kind && row.status === 'COMPLETED'))); }).catch(() => { if (active) { setAssessmentsComplete(false); setAssessmentError('Não foi possível verificar as avaliações. Tente novamente.'); } }).finally(() => { if (active) setAccountLoading(false); });
+    candidateApi.me().then((result) => { if (active) setAccount(result); return candidateApi.assessments(jobId, true); }).then(rows => { if (active) setAssessmentsComplete(['PORTUGUESE', 'MATH', 'ESSAY'].every(kind => rows.some(row => row.kind === kind && row.status === 'COMPLETED'))); }).catch(() => { if (active) { setAssessmentsComplete(false); setAssessmentError('Não foi possível verificar as avaliações. Tente novamente.'); } }).finally(() => { if (active) setAccountLoading(false); });
     return () => { active = false; };
   }, [accountReload, jobId]);
   useEffect(() => { setReuse('ask'); setReuseConsent(false); }, [companyId, jobId]);

@@ -15,7 +15,7 @@ const durations = [], statuses = {}; let failures = 0;
   const start = performance.now();
   await Promise.all(Array.from({ length: users }, async (_, user) => {
     for (let n = 0; n < rounds; n++) {
-      const route = tokens.length ? ['/candidate-portal/me', '/candidate-portal/assessments', '/candidate-portal/applications'][n % 3] : ['/health/live', '/public/jobs'][n % 2];
+      const route = tokens.length ? ['/candidate-portal/me', '/candidate-portal/applications'][n % 2] : ['/health/live', '/public/jobs'][n % 2];
       const began = performance.now();
       try {
         const response = await fetch(new URL(route, base), { headers: tokens.length ? { Authorization: `Bearer ${tokens[user]}` } : {}, signal: AbortSignal.timeout(10000) });

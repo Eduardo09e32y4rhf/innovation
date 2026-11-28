@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { candidateApi, type PortalAssessment, type PortalAssessmentSummary } from '@/app/carreiras/_lib/candidate-api';
 import { useConfirm } from '@/app/components/ui/confirm-provider';
+import { shortJobPath } from '@/app/carreiras/_lib/job-ref';
 
 const button = 'min-h-11 rounded-xl bg-[#5b2bd6] px-4 py-2 font-semibold text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
 const secondary = 'min-h-11 rounded-xl border border-[#d5cceb] px-4 py-2 font-semibold disabled:opacity-50';
 const statusLabel: Record<string, string> = { NOT_STARTED: 'Não iniciada', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída' };
 
-export function AssessmentsClient() {
-  const [jobId, setJobId] = useState('');
+export function AssessmentsClient({ jobId }: { jobId: string }) {
   const [list, setList] = useState<PortalAssessmentSummary[]>([]);
   const [test, setTest] = useState<PortalAssessment | null>(null);
   const [index, setIndex] = useState(0);
@@ -24,12 +24,10 @@ export function AssessmentsClient() {
   async function loadList() { if (jobId) setList(await candidateApi.assessments(jobId)); }
   useEffect(() => {
     let alive = true;
-    const currentJobId = new URLSearchParams(window.location.search).get('jobId') || '';
-    setJobId(currentJobId);
-    if (!currentJobId) { setError('Abra as avaliacoes pelo botao de candidatura da vaga escolhida.'); setBusy(false); return () => { alive = false; }; }
-    candidateApi.assessments(currentJobId).then(rows => { if (alive) setList(rows); }).catch(() => { if (alive) setError('Nao foi possivel carregar as avaliacoes desta vaga.'); }).finally(() => { if (alive) setBusy(false); });
+    if (!jobId) return;
+    candidateApi.assessments(jobId).then(rows => { if (alive) setList(rows); }).catch(() => { if (alive) setError('Não foi possível carregar as avaliações desta vaga.'); }).finally(() => { if (alive) setBusy(false); });
     return () => { alive = false; };
-  }, []);
+  }, [jobId]);
   useEffect(() => { if (!dirty) return; const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; }; window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn); }, [dirty]);
   useEffect(() => { if (test) heading.current?.focus(); }, [index, test?.kind]);
   async function perform(action: () => Promise<void>) {
@@ -69,6 +67,7 @@ export function AssessmentsClient() {
     {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4"><p>{error}</p><button type="button" disabled={busy} className={`${secondary} mt-3`} onClick={() => test ? void open(test.kind) : void perform(loadList)}>{test ? 'Reabrir versão salva' : 'Tentar novamente'}</button></div>}
     {notice && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-900">{notice}</p>}
     {!test ? <>
+      <Link className="inline-flex min-h-11 items-center font-semibold text-violet-800 underline" href={shortJobPath(jobId) + '#application'}>Voltar à candidatura</Link>
       <p>Conclua Português, Matemática e Redação para se candidatar a esta vaga. Respostas concluídas nos últimos seis meses podem ser reaproveitadas. As perguntas próprias da empresa são respondidas nesta candidatura. Não há nota mínima automática. As questões objetivas têm alternativas de A a E. Não há limite de tempo; você pode salvar e continuar depois.</p>
       <p className="font-semibold">Obrigatórias concluídas: {required.filter(item => item.status === 'COMPLETED').length} de 3</p>
       {busy && <p role="status">Carregando avaliações…</p>}

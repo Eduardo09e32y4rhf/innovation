@@ -8,11 +8,14 @@ import { Button } from '@/app/components/ui/button';
 import { PortalFooter, PortalHeader } from '../../_components/portal-chrome';
 import { candidateApi, getCandidateToken, setCandidateToken } from '../../_lib/candidate-api';
 import { useI18n } from '@/app/contexts/I18nContext';
+import { decodeJobRef } from '../../_lib/job-ref';
 
 type Mode = 'login' | 'register' | 'forgot' | 'reset';
 
 /** Só volta para caminhos do próprio portal (evita redirecionamento aberto). */
 function safeNext(value: string | null) {
+  const ref = value?.match(/^\/v\/([\w-]{22})(?:[?#].*)?$/)?.[1];
+  if (value && ref && decodeJobRef(ref)) return value;
   return value && /^\/carreiras?(\/|$)/.test(value) && !value.startsWith('//') ? value : '/carreira';
 }
 
@@ -46,7 +49,7 @@ export function LoginForm() {
     try { await action(); } catch (cause) { setError(t(cause instanceof Error ? cause.message : 'Não foi possível concluir. Tente novamente.')); } finally { setBusy(false); }
   }
 
-  const enter = (result: { token: string }) => { setCandidateToken(result.token); router.replace(mode === 'register' ? '/carreira' : next); };
+  const enter = (result: { token: string }) => { setCandidateToken(result.token); router.replace(next); };
 
   function submit(event: FormEvent) {
     event.preventDefault();

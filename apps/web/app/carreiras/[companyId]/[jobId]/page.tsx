@@ -4,6 +4,7 @@ import { publicJobMetadata } from '../../_lib/job-metadata';
 import { shortJobPath } from '../../_lib/job-ref';
 
 type JobDetailsPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
   params: Promise<{ companyId: string; jobId: string }>;
 };
 
@@ -24,5 +25,10 @@ export default async function JobDetailsPage(props: JobDetailsPageProps) {
   } catch {
     notFound();
   }
-  redirect(target);
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(await props.searchParams)) {
+    if (typeof value === 'string') query.append(key, value);
+    else value?.forEach(item => query.append(key, item));
+  }
+  redirect(query.size ? target + '?' + query : target);
 }

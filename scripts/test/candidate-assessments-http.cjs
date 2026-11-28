@@ -14,21 +14,34 @@ const { CandidateAuthGuard } = require('../../apps/api/dist/modules/jobs/candida
 const { CandidateApplicationGuard } = require('../../apps/api/dist/modules/jobs/candidate-application.guard');
 const { CandidateAccountService } = require('../../apps/api/dist/modules/jobs/candidate-account.service');
 const { PrismaService } = require('../../apps/api/dist/database/prisma.service');
+const { MailService } = require('../../apps/api/dist/modules/mail/mail.service');
+const jobId = '00000000-0000-4000-8000-000000000001';
 const records = new Map();
-const matches = (row, where) => Object.entries(where).every(([key, value]) => row[key] === value);
+const matches = (row, where) => Object.entries(where).every(([key, value]) => {
+  if (value?.in) return value.in.includes(row[key]);
+  if (value?.gte) return row[key] >= value.gte;
+  return row[key] === value;
+});
 const delegate = {
-  async findUnique({ where }) { return where.accountId_kind ? records.get(`${where.accountId_kind.accountId}:${where.accountId_kind.kind}`) ?? null : [...records.values()].find(row => row.id === where.id) ?? null; },
+  async findUnique({ where }) {
+    const key = where.accountId_jobId_kind;
+    return key ? records.get(`${key.accountId}:${key.jobId}:${key.kind}`) ?? null : [...records.values()].find(row => row.id === where.id) ?? null;
+  },
+  async findFirst({ where }) { return [...records.values()].filter(row => matches(row, where)).sort((a,b) => b.completedAt - a.completedAt)[0] ?? null; },
   async findUniqueOrThrow(args) { const row = await this.findUnique(args); assert.ok(row); return row; },
-  async create({ data }) { const key = `${data.accountId}:${data.kind}`; if (records.has(key)) throw { code: 'P2002' }; const row = { id: String(records.size + 1), revision: 0, status: 'IN_PROGRESS', essay: '', score: null, completedAt: null, shareConsent: false, ...data }; records.set(key, row); return row; },
-  async updateMany({ where, data }) { const row = [...records.values()].find(value => matches(value, where)); if (!row) return { count: 0 }; Object.assign(row, { ...data, revision: row.revision + data.revision.increment }); return { count: 1 }; },
+  async create({ data }) { const key = `${data.accountId}:${data.jobId}:${data.kind}`; if (records.has(key)) throw { code: 'P2002' }; const row = { id: String(records.size + 1), revision: 0, essay: '', score: null, completedAt: null, shareConsent: false, ...data }; records.set(key, row); return row; },
+  async updateMany({ where, data }) { const row = [...records.values()].find(value => matches(value, where)); if (!row) return { count: 0 }; Object.assign(row, { ...data, revision: row.revision + (data.revision?.increment ?? 0) }); return { count: 1 }; },
   async findMany({ where }) { return [...records.values()].filter(row => matches(row, where)); },
 };
 class TestModule {}
 class ApplicationProbe { apply() { return { received: true }; } }
-Controller('test-application')(ApplicationProbe);
+Controller('test-application/:jobId')(ApplicationProbe);
 Post()(ApplicationProbe.prototype, 'apply', Object.getOwnPropertyDescriptor(ApplicationProbe.prototype, 'apply'));
 UseGuards(CandidateAuthGuard, CandidateApplicationGuard)(ApplicationProbe);
-Module({ controllers: [CandidateAssessmentsController, ApplicationProbe], providers: [CandidateAssessmentsService, CandidateAuthGuard, CandidateApplicationGuard, { provide: PrismaService, useValue: { candidatePortalAssessment: delegate } }, { provide: CandidateAccountService, useValue: { async findAccountBySession(token) { return /^test-account-\d+$/.test(token) ? { id: token, verifiedAt: new Date() } : null; } } }] })(TestModule);
+Module({ controllers: [CandidateAssessmentsController, ApplicationProbe], providers: [CandidateAssessmentsService, CandidateAuthGuard, CandidateApplicationGuard,
+  { provide: MailService, useValue: { send: async () => ({ sent: true }) } },
+  { provide: PrismaService, useValue: { job: { findFirst: async () => ({ id: jobId }) }, candidatePortalAssessment: delegate, candidateAccount: { findUnique: async () => ({ email: 'candidate@example.test', verifiedAt: new Date() }) } } },
+  { provide: CandidateAccountService, useValue: { async findAccountBySession(token) { return /^test-account-\d+$/.test(token) ? { id: token, verifiedAt: new Date() } : null; } } }] })(TestModule);
 
 (async () => {
   const app = await NestFactory.create(TestModule, new FastifyAdapter({ bodyLimit: 32768 }), { logger: false });
@@ -38,7 +51,8 @@ Module({ controllers: [CandidateAssessmentsController, ApplicationProbe], provid
   const durations = []; let requests = 0;
   async function request(token, suffix = '', method = 'GET', body) {
     const start = performance.now();
-    const result = await fetch(`${base}${suffix === '/test-application' ? suffix : `/candidate-portal/assessments${suffix}`}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const route = suffix === '/test-application' ? suffix + '/' + jobId : `/candidate-portal/assessments${suffix}?jobId=${jobId}`;
+    const result = await fetch(base + route, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const payload = await result.json(); durations.push(performance.now() - start); requests++;
     return { status: result.status, body: payload, headers: result.headers };
   }

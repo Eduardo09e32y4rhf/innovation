@@ -25,7 +25,7 @@ export function CandidateLayout({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<CandidateProfile | null>(null);
   const [error, setError] = useState('');
 
-  const goToLogin = useCallback(() => router.replace(`/carreiras/conta/entrar?next=${encodeURIComponent(pathname)}`), [router, pathname]);
+  const goToLogin = useCallback(() => router.replace(`/carreiras/conta/entrar?next=${encodeURIComponent(pathname + window.location.search)}`), [router, pathname]);
 
   useEffect(() => {
     if (!getCandidateToken()) { goToLogin(); return; }

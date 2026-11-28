@@ -4,6 +4,8 @@ import { PrismaService } from '../../database/prisma.service';
 import { MailService } from '../mail/mail.service';
 import { candidateAssessmentStageEmail } from '../mail/mail-templates';
 import { BANK_VERSION } from './candidate-question-bank';
+import { availablePublicJob } from './jobs.repository';
+import { isUUID } from 'class-validator';
 import { ASSESSMENT_KINDS, ASSESSMENT_LABELS, ASSESSMENT_PREREQUISITES, assessmentKind, ESSAY_PROMPT, ESSAY_RUBRIC, essayWordCount, gradeAssessment, publicQuestions, REQUIRED_ASSESSMENTS, selectAssessmentQuestions, validateAssessmentAnswers, type AssessmentKind, type AssessmentQuestion } from './candidate-assessment.rules';
 import type { SaveCandidateAssessmentDto } from './dto/candidate-assessment.dto';
 
@@ -15,14 +17,36 @@ export class CandidateAssessmentsService {
   private readonly logger = new Logger(CandidateAssessmentsService.name);
   constructor(private readonly prisma: PrismaService, private readonly mail: MailService) {}
 
-  async list(accountId: string, jobId: string) {
-    await this.unlockFollowingStages(accountId, jobId);
+  async list(accountId: string, jobId: string, notify = true) {
+    await this.checkJob(accountId, jobId);
+    if (!notify) return this.preview(accountId, jobId);
     const rows = await Promise.all(ASSESSMENT_KINDS.map(kind => this.ensureForJob(accountId, jobId, kind)));
+    await this.unlockFollowingStages(accountId, jobId, rows);
+    return this.summaries(rows);
+  }
+
+  private async preview(accountId: string, jobId: string) {
+    const select = { kind: true, status: true, score: true, completedAt: true, sourceAssessmentId: true, shareConsent: true };
+    const current = await this.prisma.candidatePortalAssessment.findMany({ where: { accountId, jobId }, select });
+    const cutoff = reuseCutoff();
+    const rows = await Promise.all(ASSESSMENT_KINDS.map(async kind => {
+      const local = current.find(row => row.kind === kind);
+      if (local?.status === 'IN_PROGRESS' || (local?.completedAt && local.completedAt >= cutoff)) return local;
+      const reusable = await this.prisma.candidatePortalAssessment.findFirst({
+        where: { accountId, kind, status: 'COMPLETED', completedAt: { gte: cutoff } }, orderBy: { completedAt: 'desc' }, select: { ...select, id: true },
+      });
+      return reusable ? { ...reusable, sourceAssessmentId: reusable.id, shareConsent: false }
+        : { kind, status: 'NOT_STARTED', score: null, completedAt: null, sourceAssessmentId: null, shareConsent: false };
+    }));
+    return this.summaries(rows);
+  }
+
+  private summaries(rows: Pick<CandidatePortalAssessment, 'kind' | 'status' | 'score' | 'completedAt' | 'sourceAssessmentId' | 'shareConsent'>[]) {
     const completed = new Set(rows.filter(row => row.status === 'COMPLETED').map(row => row.kind));
     return ASSESSMENT_KINDS.map(kind => {
       const row = rows.find(item => item.kind === kind)!;
       const prerequisites = ASSESSMENT_PREREQUISITES[kind] ?? [];
-      return { kind, title: ASSESSMENT_LABELS[kind], required: REQUIRED_ASSESSMENTS.includes(kind), available: prerequisites.every(required => completed.has(required)), status: row.status, score: row.score, completedAt: row.completedAt, shareConsent: row.shareConsent, reused: Boolean(row.sourceAssessmentId), expiresAt: row.completedAt ? this.expiry(row.completedAt) : null };
+      return { kind, title: ASSESSMENT_LABELS[kind], required: REQUIRED_ASSESSMENTS.includes(kind), available: row.status === 'COMPLETED' || prerequisites.every(required => completed.has(required)), status: row.status, score: row.score, completedAt: row.completedAt, shareConsent: row.shareConsent, reused: Boolean(row.sourceAssessmentId), expiresAt: row.completedAt ? this.expiry(row.completedAt) : null };
     });
   }
 
@@ -32,19 +56,33 @@ export class CandidateAssessmentsService {
     return this.prisma.candidatePortalAssessment.findUnique({ where: { accountId_jobId_kind: { accountId, jobId, kind } } });
   }
 
+  private async checkJob(accountId: string, jobId: string) {
+    if (isUUID(jobId)) {
+      const job = await this.prisma.job.findFirst({
+        where: { id: jobId, OR: [availablePublicJob(), { candidatePortalAssessments: { some: { accountId } } }] },
+        select: { id: true },
+      });
+      if (job) return;
+    }
+    throw new NotFoundException('Vaga não encontrada.');
+  }
+
   private async ensureForJob(accountId: string, jobId: string, kind: AssessmentKind): Promise<CandidatePortalAssessment> {
     const existing = await this.findForJob(accountId, jobId, kind);
-    if (existing) {
-      if (existing.status === 'COMPLETED' && (!existing.completedAt || existing.completedAt < reuseCutoff())) {
-        return this.prisma.candidatePortalAssessment.update({ where: { id: existing.id }, data: { bankVersion: BANK_VERSION, sourceAssessmentId: null, questions: selectAssessmentQuestions(kind), answers: {}, essay: '', score: null, status: 'NOT_STARTED', completedAt: null, shareConsent: false, notificationSentAt: null, revision: { increment: 1 } } });
-      }
-      return existing;
-    }
-
-    const reusable = await this.prisma.candidatePortalAssessment.findFirst({ where: { accountId, kind, status: 'COMPLETED', completedAt: { gte: reuseCutoff() } }, orderBy: { completedAt: 'desc' } });
+    const cutoff = reuseCutoff();
+    if (existing?.status === 'IN_PROGRESS' || (existing?.completedAt && existing.completedAt >= cutoff)) return existing;
+    const reusable = await this.prisma.candidatePortalAssessment.findFirst({ where: { accountId, kind, status: 'COMPLETED', completedAt: { gte: cutoff } }, orderBy: { completedAt: 'desc' } });
+    if (existing?.status === 'NOT_STARTED' && !reusable) return existing;
     const data: Prisma.CandidatePortalAssessmentUncheckedCreateInput = reusable
       ? { accountId, jobId, kind, bankVersion: reusable.bankVersion, sourceAssessmentId: reusable.id, questions: reusable.questions as Prisma.InputJsonValue, answers: reusable.answers as Prisma.InputJsonValue, essay: reusable.essay, score: reusable.score, completedAt: reusable.completedAt, shareConsent: false, status: 'COMPLETED', notificationSentAt: null }
-      : { accountId, jobId, kind, bankVersion: BANK_VERSION, questions: selectAssessmentQuestions(kind), answers: {}, status: 'NOT_STARTED', notificationSentAt: null };
+      : { accountId, jobId, kind, bankVersion: BANK_VERSION, questions: selectAssessmentQuestions(kind), answers: {}, essay: '', score: null, shareConsent: false, sourceAssessmentId: null, completedAt: null, status: 'NOT_STARTED', notificationSentAt: null };
+    if (existing) {
+      await this.prisma.candidatePortalAssessment.updateMany({
+        where: { id: existing.id, status: existing.status, revision: existing.revision },
+        data: { ...data, revision: { increment: 1 } },
+      });
+      return this.prisma.candidatePortalAssessment.findUniqueOrThrow({ where: { id: existing.id } });
+    }
     try {
       return await this.prisma.candidatePortalAssessment.create({ data });
     } catch (error) {
@@ -60,15 +98,18 @@ export class CandidateAssessmentsService {
 
   async start(accountId: string, jobId: string, rawKind: string) {
     const kind = assessmentKind(rawKind);
+    await this.checkJob(accountId, jobId);
     const row = await this.ensureForJob(accountId, jobId, kind);
     if (row.status === 'COMPLETED') return this.present(row);
     const prerequisites = ASSESSMENT_PREREQUISITES[kind] ?? [];
     if (prerequisites.length) {
-      const completed = await this.prisma.candidatePortalAssessment.findMany({ where: { accountId, jobId, kind: { in: prerequisites }, status: 'COMPLETED' }, select: { kind: true } });
-      const completedKinds = new Set(completed.map(item => item.kind));
-      if (!prerequisites.every(required => completedKinds.has(required))) throw new BadRequestException('Conclua as etapas anteriores desta vaga antes de iniciar esta avaliação.');
+      const previous = await Promise.all(prerequisites.map(required => this.ensureForJob(accountId, jobId, required)));
+      if (previous.some(item => item.status !== 'COMPLETED')) throw new BadRequestException('Conclua as etapas anteriores desta vaga antes de iniciar esta avaliação.');
     }
-    if (row.status === 'NOT_STARTED') return this.present(await this.prisma.candidatePortalAssessment.update({ where: { id: row.id }, data: { status: 'IN_PROGRESS' } }));
+    if (row.status === 'NOT_STARTED') {
+      await this.prisma.candidatePortalAssessment.updateMany({ where: { id: row.id, status: 'NOT_STARTED', revision: row.revision }, data: { status: 'IN_PROGRESS' } });
+      return this.present(await this.prisma.candidatePortalAssessment.findUniqueOrThrow({ where: { id: row.id } }));
+    }
     return this.present(row);
   }
 
@@ -108,13 +149,13 @@ export class CandidateAssessmentsService {
     }
   }
 
-  private async unlockFollowingStages(accountId: string, jobId: string) {
+  private async unlockFollowingStages(accountId: string, jobId: string, existingRows?: CandidatePortalAssessment[]) {
     try {
-      const rows = await Promise.all(ASSESSMENT_KINDS.map(kind => this.ensureForJob(accountId, jobId, kind)));
+      const rows = existingRows ?? await Promise.all(ASSESSMENT_KINDS.map(kind => this.ensureForJob(accountId, jobId, kind)));
       const completed = new Set(rows.filter(row => row.status === 'COMPLETED').map(row => row.kind));
       const essay = rows.find(row => row.kind === 'ESSAY')!;
       if (completed.has('PORTUGUESE') && completed.has('MATH')) await this.sendStageNotice(accountId, jobId, essay, 'ESSAY');
-      if (completed.has('ESSAY')) {
+      if (completed.has('ESSAY') && !rows.some(row => ['CULTURE', 'WORK_STYLE'].includes(row.kind) && row.notificationSentAt)) {
         const preferences = rows.find(row => ['CULTURE', 'WORK_STYLE'].includes(row.kind) && row.status === 'NOT_STARTED');
         if (preferences) await this.sendStageNotice(accountId, jobId, preferences, 'PREFERENCES');
       }

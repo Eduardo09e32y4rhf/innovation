@@ -77,7 +77,7 @@ async function careerAuthed<T>(path: string, init: RequestInit = {}): Promise<T>
 }
 
 export const candidateApi = {
-  assessments: (jobId: string) => authed<PortalAssessmentSummary[]>(`/assessments?jobId=${encodeURIComponent(jobId)}`),
+  assessments: (jobId: string, preview = false) => authed<PortalAssessmentSummary[]>(`/assessments?jobId=${encodeURIComponent(jobId)}${preview ? '&preview=1' : ''}`),
   startAssessment: (jobId: string, kind: string) => authed<PortalAssessment>(`/assessments/${encodeURIComponent(kind)}/start?jobId=${encodeURIComponent(jobId)}`, { method: 'POST' }),
   saveAssessment: (jobId: string, kind: string, data: { revision: number; answers: Record<string, number>; essay: string; complete: boolean; shareConsent: boolean }) => authed<PortalAssessment>(`/assessments/${encodeURIComponent(kind)}?jobId=${encodeURIComponent(jobId)}`, { method: 'PUT', body: JSON.stringify(data) }),
   shareAssessment: (jobId: string, kind: string, shareConsent: boolean) => authed<{ shareConsent: boolean }>(`/assessments/${encodeURIComponent(kind)}/sharing?jobId=${encodeURIComponent(jobId)}`, { method: 'PUT', body: JSON.stringify({ shareConsent }) }),
