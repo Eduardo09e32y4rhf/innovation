@@ -116,7 +116,7 @@ test('salvar resumo atualiza força real e mostra confirmação curta', async ({
 
 async function setupAssessments(page: Page) {
   await setup(page);
-  const types = [{ kind: 'PORTUGUESE', title: 'Português', required: true }, { kind: 'MATH', title: 'Matemática', required: true }, { kind: 'ESSAY', title: 'Redação', required: true }, { kind: 'CULTURE', title: 'Fit cultural: preferências de trabalho', required: false }];
+  const types = [{ kind: 'PORTUGUESE', title: 'Português', required: true, available: true }, { kind: 'MATH', title: 'Matemática', required: true, available: true }, { kind: 'ESSAY', title: 'Redação', required: true, available: true }, { kind: 'CULTURE', title: 'Fit cultural: preferências de trabalho', required: false, available: true }];
   const records: Record<string, any> = {};
   await page.route('**/api/candidate-portal/assessments**', async route => {
     const parts = new URL(route.request().url()).pathname.split('/assessments')[1].split('/').filter(Boolean);
