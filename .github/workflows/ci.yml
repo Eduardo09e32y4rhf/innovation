@@ -186,6 +186,15 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Detectar alteracoes em manifests de dependencias
+        id: dependency-files
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          files="$(git diff --name-only "$BASE_SHA" HEAD | grep -E '(^|/)(package\.json|package-lock\.json|npm-shrinkwrap\.json)$' || true)"
+          if [ -n "$files" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        if: steps.dependency-files.outputs.changed == 'true'
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
         with: { fail-on-severity: moderate }
 
