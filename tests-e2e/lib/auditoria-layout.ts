@@ -14,6 +14,7 @@ export async function auditar(page: Page): Promise<{ falhas: Achado[]; avisos: A
       return `<${el.tagName.toLowerCase()}${h.id ? `#${h.id}` : ''}> ${texto}`.trim();
     };
     const visivel = (el: Element) => {
+      if (el.closest('[aria-hidden="true"]')) return false;
       const r = el.getBoundingClientRect();
       const s = getComputedStyle(el);
       return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0';
