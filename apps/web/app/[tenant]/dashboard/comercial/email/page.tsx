@@ -13,8 +13,9 @@ function parseRecipients(text: string): Recipient[] {
   const result = new Map<string, Recipient>();
   for (const line of text.split(/\r?\n/)) {
     const parts = line.split(/[;,\t]/).map(value => value.trim().replace(/^['"]|['"]$/g, ''));
-    const email = (parts.find(value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) || '').toLowerCase();
-    if (email && email !== 'email' && !result.has(email)) result.set(email, { email, name: parts.find(value => value && value !== email && !value.includes('@')) });
+    const emails = parts.filter(value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)).map(value => value.toLowerCase());
+    const name = parts.find(value => value && !value.includes('@') && value.toLowerCase() !== 'email');
+    for (const email of emails) if (!result.has(email)) result.set(email, { email, name });
   }
   return [...result.values()];
 }
@@ -24,8 +25,8 @@ export default function CommercialEmailPage() {
   const [tab, setTab] = useState<Tab>('campaign'); const [raw, setRaw] = useState('');
   const [campaignType, setCampaignType] = useState<'TRIAL_INVITE' | 'INFO'>('TRIAL_INVITE');
   const recipients = useMemo(() => parseRecipients(raw), [raw]);
-  const [preview, setPreview] = useState<Preview | null>(null); const [subject, setSubject] = useState('Você foi convidado para testar a Innovation por 30 dias');
-  const [body, setBody] = useState('{Nome}, boa tarde!\n\nVocê foi convidado para conhecer a Innovation. Acesse seu link pessoal para ativar 30 dias grátis:\n{LinkTeste}\n\nEsperamos você!');
+  const [preview, setPreview] = useState<Preview | null>(null); const [subject, setSubject] = useState('Seu convite para conhecer a Innovation RH Connect');
+  const [body, setBody] = useState('{Nome}, este convite foi preparado especialmente para você.\n\nUse o botão abaixo para validar seu convite e iniciar o cadastro da sua empresa.');
   const [notice, setNotice] = useState({ title: '', body: '', type: 'FEATURE' });
   const [history, setHistory] = useState<Array<{ id: string; subject: string; createdAt: string; recipientCount: number }>>([]);
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false);
@@ -65,10 +66,10 @@ export default function CommercialEmailPage() {
     </nav>
     {message && <p role="status" className="mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3 text-sm text-violet-950">{message}</p>}
     {tab === 'campaign' && <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-      <div><label htmlFor="recipients" className="mb-2 block text-sm font-semibold">Destinatários</label><textarea id="recipients" className={`${field} min-h-28`} value={raw} onChange={event => setRaw(event.target.value)} placeholder={'email@empresa.com, Nome da pessoa\nemail2@empresa.com; Outro nome'}/><p className="mt-1 text-xs text-slate-500">Cole uma lista ou importe CSV. Use email e nome por linha.</p><div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium"><Upload size={16}/> Importar CSV</button><input ref={fileRef} type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={importFile}/><span className="text-xs text-slate-500">{recipients.length} contatos válidos e únicos</span></div></div>
+      <div><label htmlFor="recipients" className="mb-2 block text-sm font-semibold">Destinatários</label><textarea id="recipients" className={`${field} min-h-28`} value={raw} onChange={event => setRaw(event.target.value)} placeholder={'email@empresa.com; outro@email.com; terceiro@email.com'} /><p className="mt-1 text-xs text-slate-500">Separe os e-mails por ponto e vírgula (;). Cada pessoa recebe um e-mail individual, com saudação pelo primeiro nome do endereço.</p><div className="mt-2 flex flex-wrap items-center gap-3"><button type="button" onClick={() => fileRef.current?.click()} className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-slate-200 px-3 text-sm font-medium"><Upload size={16}/> Importar CSV</button><input ref={fileRef} type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={importFile}/><span className="text-xs text-slate-500">{recipients.length} contatos válidos e únicos</span></div></div>
       <label htmlFor="campaign-type" className="block text-sm font-semibold">Tipo de email<select id="campaign-type" className={`${field} mt-2`} value={campaignType} onChange={event => setCampaignType(event.target.value as typeof campaignType)}><option value="TRIAL_INVITE">Convite de teste grátis (30 dias)</option><option value="INFO">Comunicado por email</option></select></label>
       <div><label htmlFor="subject" className="mb-2 block text-sm font-semibold">Título do email</label><input id="subject" className={field} value={subject} onChange={event => setSubject(event.target.value)} maxLength={180}/></div>
-      <div><label htmlFor="body" className="mb-2 block text-sm font-semibold">Mensagem</label><textarea id="body" className={`${field} min-h-48 leading-6`} value={body} onChange={event => setBody(event.target.value)} maxLength={20000}/><p className="mt-1 text-xs text-slate-500">Variáveis: {'{Nome}'} e {'{LinkTeste}'}. O rodapé e o link de descadastro são automáticos.</p></div>
+      <div><label htmlFor="body" className="mb-2 block text-sm font-semibold">Mensagem</label><textarea id="body" className={`${field} min-h-48 leading-6`} value={body} onChange={event => setBody(event.target.value)} maxLength={20000}/><p className="mt-1 text-xs text-slate-500">O convite ganha automaticamente um layout HTML da Innovation, explicação do serviço e instruções para validar o link e concluir o cadastro da empresa. Variáveis: {'{Nome}'} e {'{LinkTeste}'}.</p></div>
       <div className="rounded-xl bg-slate-50 p-4" aria-live="polite"><div className="mb-2 flex items-center gap-2 font-semibold text-slate-900"><AlertTriangle size={17} className="text-amber-600"/> Prévia do envio</div><p className="text-sm text-slate-700">{preview ? <>{preview.totalValid} na lista → <b>{preview.readyToSend} serão enviados</b>, {preview.skipped} bloqueados por envio recente, ativação anterior, bounce ou descadastro.</> : 'Adicione destinatários para verificar as travas de envio.'}</p><p className="mt-1 text-xs text-slate-500">{campaignType === 'TRIAL_INVITE' ? 'Convites de teste têm intervalo de 60 dias. Emails já ativados, descadastrados ou com bounce não recebem outro convite.' : 'Emails descadastrados ou com bounce são sempre bloqueados.'}</p></div>
       <button type="button" disabled={!preview?.readyToSend || busy || !subject.trim() || !body.trim()} onClick={sendCampaign} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"><Send size={17}/>{busy ? 'Enfileirando…' : `Enviar para ${preview?.readyToSend ?? 0} contatos`}</button>
     </section>}
