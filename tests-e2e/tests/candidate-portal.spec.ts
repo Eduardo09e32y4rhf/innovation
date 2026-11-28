@@ -82,7 +82,7 @@ test('idioma fecha ao selecionar, clicar fora e pressionar ESC', async ({ page }
   const open = page.getByRole('button', { name: /Selecionar idioma/ });
   await open.click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toBeVisible(); await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
-  await open.click(); await page.getByRole('heading', { name: /Seu talento/ }).click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
+  await open.click(); await page.mouse.click(12, (page.viewportSize()?.height ?? 844) - 12); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
   await open.click(); await page.getByRole('option', { name: /Português/ }).click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
 });
 
@@ -180,7 +180,7 @@ test('candidatura bloqueia avaliações pendentes e libera após verificar concl
   let complete = false;
   await page.route('**/api/candidate-portal/assessments?*', route => route.fulfill({ json: ['PORTUGUESE', 'MATH', 'ESSAY'].map(kind => ({ kind, required: true, status: complete ? 'COMPLETED' : 'NOT_STARTED' })) }));
   await page.goto(`/carreiras/empresa/${jobs[0].id}`);
-  await expect(page.getByRole('link', { name: 'Concluir avaliações obrigatórias' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Concluir avaliações desta vaga' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sim, reutilizar' })).toHaveCount(0);
   complete = true;
   await page.getByRole('button', { name: 'Verificar novamente' }).click();
