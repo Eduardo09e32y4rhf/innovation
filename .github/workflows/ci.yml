@@ -155,7 +155,7 @@ jobs:
         run: |
           docker build -f apps/api/Dockerfile -t innovation-api:ci .
           docker build -f apps/web/Dockerfile -t innovation-web:ci .
-          docker run --rm --entrypoint node innovation-api:ci -e 'require("./apps/api/dist/app.module"); require("./apps/api/node_modules/@prisma/client");'
+          docker run --rm -e NODE_ENV=test -e JWT_SECRET="$(openssl rand -hex 32)" -e DATABASE_URL="$DATABASE_URL" --entrypoint node innovation-api:ci -e 'require("./apps/api/dist/app.module"); require("@prisma/client");'
           trap 'docker logs web-smoke; docker rm -f web-smoke' EXIT
           docker run -d --name web-smoke -p 3000:3000 innovation-web:ci
           for i in $(seq 1 30); do
@@ -186,7 +186,16 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Detectar alteracoes em manifests de dependencias
+        id: dependency-files
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          files="$(git diff --name-only "$BASE_SHA" HEAD | grep -E '(^|/)(package\.json|package-lock\.json|npm-shrinkwrap\.json)$' || true)"
+          if [ -n "$files" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; else echo "changed=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        if: steps.dependency-files.outputs.changed == 'true'
         with: { fail-on-severity: moderate }
 
   browser-e2e:
