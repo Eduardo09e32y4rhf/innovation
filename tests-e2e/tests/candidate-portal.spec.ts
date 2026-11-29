@@ -5,7 +5,7 @@ import path from 'node:path';
 const profile = { email: 'candidato@example.test', emailVerified: true, name: 'José da Silva', cpf: '52998224725', phone: '11999999999', cep: '01001000', street: 'Rua de teste', streetNumber: '1', neighborhood: 'Centro', city: 'São Paulo', state: 'SP', about: '', profession: 'Vendedor', skills: ['Vendas', 'Excel', 'Atendimento', 'Comunicação', 'Organização'], experience: [{ role: 'Vendedor', company: 'Empresa de teste', description: '', start: '2020-01', current: true }], education: [{ level: 'Ensino médio', status: 'Completo', course: '', school: 'Escola de teste' }], languages: ['Português'], driverLicenseCategory: ['AB'], hasDriverLicense: true, resume: { name: 'cv.pdf', size: 1000 }, completeness: { percent: 100, complete: true, missing: [] }, checklist: [], xp: 0 };
 const company = { id: 'empresa', name: 'Empresa de teste' };
 const matching = { score: 90, hasProfile: true, missingMandatory: false, level: 'ideal', met: ['Vendas', 'Modalidade remota'], missing: ['Inglês'], partial: [], requirements: [] };
-const jobs = [{ id: 'vendas', companyId: company.id, company, title: 'Consultor de vendas', location: 'Remoto · Remoto', workMode: 'REMOTE', employmentType: 'Pessoa jurídica', requirements: ['pede_comunicacao', 'pede_ingles', 'chave_desconhecida'], description: 'Oportunidade comercial.', benefits: [], match: matching }, { id: 'dev', companyId: company.id, company, title: 'Desenvolvedor Full Stack', workMode: 'REMOTE', requirements: [], benefits: [], description: 'Desenvolvimento.', match: { ...matching, score: 40, level: 'warn' } }];
+const jobs = [{ id: '11111111-1111-4111-8111-111111111111', companyId: company.id, company, title: 'Consultor de vendas', location: 'Remoto · Remoto', workMode: 'REMOTE', employmentType: 'Pessoa jurídica', requirements: ['pede_comunicacao', 'pede_ingles', 'chave_desconhecida'], description: 'Oportunidade comercial.', benefits: [], match: matching }, { id: '22222222-2222-4222-8222-222222222222', companyId: company.id, company, title: 'Desenvolvedor Full Stack', workMode: 'REMOTE', requirements: [], benefits: [], description: 'Desenvolvimento.', match: { ...matching, score: 40, level: 'warn' } }];
 
 async function setup(page: Page, logged = true) {
   if (logged) await page.addInitScript(() => localStorage.setItem('ir_candidate_token', 'test-only-session'));
@@ -72,7 +72,7 @@ test('salvas removidas desaparecem imediatamente e falha reverte estado', async 
   await expect(page.getByRole('heading', { name: 'Consultor de vendas' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Vagas salvas 0', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Vagas salvas 0', exact: true }).click();
-  await page.route('**/api/candidate-portal/saved-jobs/vendas', route => route.fulfill({ status: 500, body: '{}' }));
+  await page.route(`**/api/candidate-portal/saved-jobs/${jobs[0].id}`, route => route.fulfill({ status: 500, body: '{}' }));
   await save.click(); await expect(page.locator('p[role="alert"]')).toContainText('Não foi possível atualizar');
   await expect(save).toHaveAttribute('aria-pressed', 'false');
 });
@@ -82,7 +82,7 @@ test('idioma fecha ao selecionar, clicar fora e pressionar ESC', async ({ page }
   const open = page.getByRole('button', { name: /Selecionar idioma/ });
   await open.click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toBeVisible(); await page.keyboard.press('Escape');
   await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
-  await open.click(); await page.getByRole('heading', { name: /Seu talento/ }).click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
+  await open.click(); await page.mouse.click(12, (page.viewportSize()?.height ?? 844) - 12); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
   await open.click(); await page.getByRole('option', { name: /Português/ }).click(); await expect(page.getByRole('listbox', { name: 'Idiomas disponíveis' })).toHaveCount(0);
 });
 
@@ -116,7 +116,7 @@ test('salvar resumo atualiza força real e mostra confirmação curta', async ({
 
 async function setupAssessments(page: Page) {
   await setup(page);
-  const types = [{ kind: 'PORTUGUESE', title: 'Português', required: true }, { kind: 'MATH', title: 'Matemática', required: true }, { kind: 'ESSAY', title: 'Redação', required: true }, { kind: 'CULTURE', title: 'Fit cultural: preferências de trabalho', required: false }];
+  const types = [{ kind: 'PORTUGUESE', title: 'Português', required: true, available: true }, { kind: 'MATH', title: 'Matemática', required: true, available: true }, { kind: 'ESSAY', title: 'Redação', required: true, available: true }, { kind: 'CULTURE', title: 'Fit cultural: preferências de trabalho', required: false, available: true }];
   const records: Record<string, any> = {};
   await page.route('**/api/candidate-portal/assessments**', async route => {
     const parts = new URL(route.request().url()).pathname.split('/assessments')[1].split('/').filter(Boolean);
@@ -132,7 +132,7 @@ async function setupAssessments(page: Page) {
 }
 
 for (const width of [360, 1280]) test(`avaliação salva, retoma, conclui e revoga compartilhamento em ${width}px`, async ({ page }) => {
-  await page.setViewportSize({ width, height: 900 }); await setupAssessments(page); await page.goto('/carreira/avaliacoes');
+  await page.setViewportSize({ width, height: 900 }); await setupAssessments(page); await page.goto('/carreira/avaliacoes?jobId=' + jobs[0].id);
   await expect(page.getByText('Obrigatórias concluídas: 0 de 3')).toBeVisible();
   await page.getByRole('button', { name: 'Começar: Português', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Concluir avaliação' })).toBeDisabled();
@@ -149,16 +149,16 @@ for (const width of [360, 1280]) test(`avaliação salva, retoma, conclui e revo
   await expect(page.getByText('Avaliação concluída e salva.')).toBeVisible();
   await expect(page.getByText('Concluída. Resultado: 100/100.')).toBeVisible();
   await page.getByRole('checkbox').uncheck();
-  await expect(page.getByText('Compartilhamento revogado.')).toBeVisible();
+  await expect(page.getByText(/Compartilhamento revogado/)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: path.resolve(`storage/qa/portal-candidato/avaliacoes-${width}.png`), fullPage: true });
 });
 
 test('conflito de gravação mantém as respostas na tela e permite reabrir versão salva', async ({ page }) => {
-  await setupAssessments(page); await page.goto('/carreira/avaliacoes');
+  await setupAssessments(page); await page.goto('/carreira/avaliacoes?jobId=' + jobs[0].id);
   await page.getByRole('button', { name: 'Começar: Matemática', exact: true }).click();
   await page.getByRole('radio').first().check();
-  await page.route('**/api/candidate-portal/assessments/MATH', route => route.fulfill({ status: 409, json: { message: 'Outra aba atualizou esta avaliação.' } }));
+  await page.route('**/api/candidate-portal/assessments/MATH?*', route => route.fulfill({ status: 409, json: { message: 'Outra aba atualizou esta avaliação.' } }));
   await page.getByRole('button', { name: 'Salvar rascunho' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Outra aba');
   await expect(page.getByRole('radio').first()).toBeChecked();
@@ -167,7 +167,7 @@ test('conflito de gravação mantém as respostas na tela e permite reabrir vers
 });
 
 test('redação exige texto suficiente e exibe critérios de revisão humana', async ({ page }) => {
-  await setupAssessments(page); await page.goto('/carreira/avaliacoes');
+  await setupAssessments(page); await page.goto('/carreira/avaliacoes?jobId=' + jobs[0].id);
   await page.getByRole('button', { name: 'Começar: Redação', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Concluir avaliação' })).toBeDisabled();
   await page.getByLabel('Sua redação').fill('Uma equipe pode conversar com clareza para resolver problemas. '.repeat(20));
@@ -178,9 +178,9 @@ test('redação exige texto suficiente e exibe critérios de revisão humana', a
 test('candidatura bloqueia avaliações pendentes e libera após verificar conclusão', async ({ page }) => {
   await setup(page);
   let complete = false;
-  await page.route('**/api/candidate-portal/assessments', route => route.fulfill({ json: ['PORTUGUESE', 'MATH', 'ESSAY'].map(kind => ({ kind, required: true, status: complete ? 'COMPLETED' : 'NOT_STARTED' })) }));
-  await page.goto('/carreiras/empresa/vendas');
-  await expect(page.getByRole('link', { name: 'Concluir avaliações obrigatórias' })).toBeVisible();
+  await page.route('**/api/candidate-portal/assessments?*', route => route.fulfill({ json: ['PORTUGUESE', 'MATH', 'ESSAY'].map(kind => ({ kind, required: true, available: true, status: complete ? 'COMPLETED' : 'NOT_STARTED' })) }));
+  await page.goto(`/carreiras/empresa/${jobs[0].id}`);
+  await expect(page.getByRole('link', { name: 'Concluir avaliações desta vaga' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sim, reutilizar' })).toHaveCount(0);
   complete = true;
   await page.getByRole('button', { name: 'Verificar novamente' }).click();

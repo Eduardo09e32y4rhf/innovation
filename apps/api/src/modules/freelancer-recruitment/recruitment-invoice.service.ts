@@ -13,6 +13,7 @@ export class RecruitmentInvoiceService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(actor: JwtUser, dto: CreateRecruitmentInvoiceDto) {
+    await this.assertInvoiceProfile(actor.companyId);
     const engagement = await this.prisma.freelancerEngagement.findFirst({ where: { id: dto.engagementId, freelancerCompanyId: actor.companyId } });
     if (!engagement) throw new NotFoundException('Contrato nao encontrado.');
     if (engagement.status !== 'ACTIVE') throw new BadRequestException('O contrato precisa estar ativo para faturar.');
@@ -56,6 +57,18 @@ export class RecruitmentInvoiceService {
     return `REC-${year}-${String(count + 1).padStart(5, '0')}`;
   }
 
+  private async assertInvoiceProfile(companyId: string) {
+    if (!this.prisma.company) return;
+    const company = await this.prisma.company.findUnique({
+      where: { id: companyId },
+      select: { document: true, legalName: true, name: true, email: true, zipCode: true, street: true, streetNumber: true, neighborhood: true, city: true, state: true },
+    });
+    const missing = Object.entries(company ?? {}).filter(([key, value]) => ['document', 'legalName', 'name', 'email', 'zipCode', 'street', 'streetNumber', 'neighborhood', 'city', 'state'].includes(key) && !String(value ?? '').trim());
+    if (!company || missing.length) {
+      throw new BadRequestException('Complete os dados fiscais da empresa em Configurações antes de emitir uma nota/fatura.');
+    }
+  }
+
   private async getOwned(invoiceId: string, actor: JwtUser, side: 'freelancer' | 'client') {
     const invoice = await this.prisma.recruitmentInvoice.findUnique({ where: { id: invoiceId } });
     if (!invoice) throw new NotFoundException('Fatura nao encontrada.');
@@ -65,6 +78,7 @@ export class RecruitmentInvoiceService {
   }
 
   async issue(invoiceId: string, actor: JwtUser) {
+    await this.assertInvoiceProfile(actor.companyId);
     const invoice = await this.getOwned(invoiceId, actor, 'freelancer');
     if (invoice.status !== 'DRAFT') throw new BadRequestException('Apenas faturas em rascunho podem ser emitidas.');
     return this.prisma.recruitmentInvoice.update({ where: { id: invoiceId }, data: { status: 'ISSUED' } });

@@ -19,10 +19,13 @@ describe('SupportAuthorizationService security contract', () => {
     await expect(service.assertCanCreateTicket(actor, 'u2')).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('still denies CONSULTA and COMERCIAL from creating tickets', async () => {
+  it('allows CONSULTA and COMERCIAL to open tickets for themselves only', async () => {
     const { service } = makeService();
     for (const role of ['CONSULTA', 'COMERCIAL']) {
-      await expect(service.assertCanCreateTicket({ sub: 'u1', companyId: 'c1', role })).rejects.toBeInstanceOf(ForbiddenException);
+      const actor = { sub: 'u1', companyId: 'c1', role };
+      await expect(service.assertCanCreateTicket(actor)).resolves.toBe(true);
+      await expect(service.assertCanCreateTicket(actor, 'u1')).resolves.toBe(true);
+      await expect(service.assertCanCreateTicket(actor, 'u2')).rejects.toBeInstanceOf(ForbiddenException);
     }
   });
 

@@ -67,6 +67,11 @@ export type JobApplicationInput = {
   phone: string;
   linkedinUrl?: string;
   coverLetter?: string;
+  postalCode?: string;
+  salaryExpectation?: string;
+  availableFrom?: string;
+  yearsExperience?: string;
+  reportedSkills?: string;
   consent: boolean;
   website?: string;
   source?: string;
@@ -416,6 +421,11 @@ export async function applyToPublicJob(
   if (input.coverLetter?.trim()) {
     formData.append('coverLetter', input.coverLetter.trim());
   }
+  if (input.postalCode?.trim()) formData.append('postalCode', input.postalCode.replace(/\D/g, '').slice(0, 8));
+  if (input.salaryExpectation?.trim()) formData.append('salaryExpectation', input.salaryExpectation.trim());
+  if (input.availableFrom?.trim()) formData.append('availableFrom', input.availableFrom.trim());
+  if (input.yearsExperience?.trim()) formData.append('yearsExperience', input.yearsExperience.trim());
+  if (input.reportedSkills?.trim()) formData.append('reportedSkills', JSON.stringify(input.reportedSkills.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 40)));
   if (input.website?.trim()) {
     formData.append('website', input.website.trim());
   }

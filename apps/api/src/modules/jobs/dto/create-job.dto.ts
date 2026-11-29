@@ -8,6 +8,7 @@ import {
   IsInt,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -123,6 +124,46 @@ class JobFieldsDto {
   @IsInt()
   @Min(0)
   salaryMax?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  salaryTarget?: number | null;
+
+  @IsOptional()
+  @IsIn(['LOW', 'NORMAL', 'HIGH', 'CRITICAL'])
+  urgency?: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+
+  @IsOptional()
+  @IsDateString()
+  desiredStartDate?: string | null;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  maxRadiusKm?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  hardRadius?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(2)
+  salaryTolerance?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  hardSalary?: boolean;
+
+  @IsOptional()
+  @IsObject()
+  matchWeights?: Record<string, number>;
 
   /** Nota minima da triagem (0 a 100%). */
   @IsOptional()

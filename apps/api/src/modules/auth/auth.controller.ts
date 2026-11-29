@@ -103,6 +103,15 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @AnyAuthenticated()
+  @Throttle({ default: { limit: 10, ttl: 600000 } })
+  @HttpCode(200)
+  @Post('verify-email-code')
+  verifyEmailCode(@CurrentUser() user: JwtUser, @Body() dto: VerifyEmailDto) {
+    return this.service.verifyEmailCode(user.sub, dto.code);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @AnyAuthenticated()
   @Post('resend-verification')
   @Throttle({ default: { limit: 3, ttl: 600000 } })
   resendVerification(@CurrentUser() user: JwtUser) {

@@ -10,7 +10,7 @@ import { PLATFORM_STATUS_OPTIONS, PRIORITY_OPTIONS, isFinalStatus, type SupportT
 const BTN = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-bg-elev px-3 text-xs font-bold text-fg hover:bg-bg-sub disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand';
 
 /** Ações exclusivas da plataforma: atribuir, prioridade, situação, resolver e marcar como duplicado. */
-export function PlatformActions({ ticket, userId, onChanged }: { ticket: SupportTicket; userId?: string; onChanged: () => void }) {
+export function PlatformActions({ ticket, userId, isN2 = false, onChanged }: { ticket: SupportTicket; userId?: string; isN2?: boolean; onChanged: () => void }) {
   const confirm = useConfirm();
   const [dupOpen, setDupOpen] = useState(false);
   const [dupOf, setDupOf] = useState('');
@@ -61,7 +61,7 @@ export function PlatformActions({ ticket, userId, onChanged }: { ticket: Support
           {PLATFORM_STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </label>
-      {!finished && (
+      {!finished && isN2 && (
         <button type="button" className={BTN} disabled={run.busy} onClick={() => void run.run('Chamado resolvido.', () => api.platformSupport.resolve(ticket.id))}>
           <CheckCircle2 size={14} aria-hidden />Resolver
         </button>

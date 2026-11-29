@@ -11,7 +11,14 @@ set -a; . ./.env; set +a
 
 git fetch --tags origin
 git checkout --detach "$REF"
-$COMPOSE up -d --build --remove-orphans
+
+# Prefer images built and validated by CI. Rebuilding on the VPS can consume
+# memory and deploy a dependency set different from the validated artifact.
+OWNER="${GHCR_IMAGE_PREFIX:-ghcr.io/eduardo09e32y4rhf}"
+API_IMAGE="$OWNER/innovation-api:$REF" WEB_IMAGE="$OWNER/innovation-web:$REF" \
+  $COMPOSE pull api web
+API_IMAGE="$OWNER/innovation-api:$REF" WEB_IMAGE="$OWNER/innovation-web:$REF" \
+  $COMPOSE up -d --no-build --remove-orphans api web
 
 if [ "${2:-}" = "--restore-db" ]; then
   LAST="$(ls -1t storage/backups/*.sql.gz | head -1)"

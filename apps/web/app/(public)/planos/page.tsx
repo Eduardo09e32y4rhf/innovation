@@ -112,7 +112,7 @@ export default function PlanosPage() {
                 max="500"
                 value={seatQuantity}
                 onChange={(e) => setSeatQuantity(Number(e.target.value))}
-                className="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
+                className="w-full h-11 bg-transparent rounded-lg appearance-none cursor-pointer accent-indigo-500 [&::-webkit-slider-runnable-track]:h-2 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-slate-800 [&::-moz-range-track]:h-2 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-slate-800"
               />
             </div>
           </div>

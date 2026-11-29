@@ -90,7 +90,9 @@ function CadastroForm() {
   const { t } = useI18n();
   const search = useSearchParams();
   const [accountType, setAccountType] = useState<RecruitmentAccountType>(() => search.get('perfil') === 'recrutador' ? 'RECRUITER' : 'EMPLOYER');
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [verificationCode, setVerificationCode] = useState('');
+  const [signupDestination, setSignupDestination] = useState('');
   const [form, setForm] = useState({ companyName: '', document: '', name: '', email: search.get('email') ?? '', phone: '', password: '', couponCode: '' });
   const [seats, setSeats] = useState(() => Math.max(1, Math.min(10_000, Number(search.get('seats')) || 1)));
   const [planId, setPlanId] = useState(() => { const id = search.get('planId') ?? ''; return UUID.test(id) ? id : ''; });
@@ -154,6 +156,31 @@ function CadastroForm() {
     setError(''); setStep(2);
   }
 
+  async function verifyEmailCode(event: FormEvent) {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(verificationCode)) return setError('Digite o código de 6 dígitos recebido por e-mail.');
+    setLoading(true); setError('');
+    try {
+      await api.auth.verifyEmailCode(verificationCode);
+      window.location.assign(signupDestination);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível confirmar o e-mail.');
+      setLoading(false);
+    }
+  }
+
+  async function resendVerification() {
+    setLoading(true); setError('');
+    try {
+      await api.auth.resendVerification();
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Não foi possível reenviar o código.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (pending.current) return;
@@ -178,8 +205,12 @@ function CadastroForm() {
       };
       persistAuthSession(response.access_token, sessionUser, response.company as Company, Boolean(response.passwordChangeRequired), false);
       const tenant = response.company.slug || response.company.id;
-      // Navegação completa: o contexto de login só lê a sessão recém-criada ao carregar (o cookie renova o acesso). Com router.replace a página ficava em branco.
-      window.location.assign(response.trial || plan.isFree ? `/${tenant}/dashboard/jobs` : `/${tenant}/fatura-pendente?autoCheckout=1`);
+      setSignupDestination(response.trial || plan.isFree ? `/${tenant}/dashboard/jobs` : `/${tenant}/fatura-pendente?autoCheckout=1`);
+      setVerificationCode('');
+      setStep(3);
+      setLoading(false);
+      pending.current = false;
+      return;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Não foi possível criar a conta. Tente novamente.');
       pending.current = false; setLoading(false);
@@ -187,10 +218,10 @@ function CadastroForm() {
   }
 
   return (
-    <AuthShell wide full={step === 2} title={t('Comece a contratar')} subtitle={step === 1 ? t('Etapa 1 de 2 · Sua conta de recrutamento') : t('Etapa 2 de 2 · Teste grátis, plano e confirmação')}
+    <AuthShell wide full={step === 2} title={t('Comece a contratar')} subtitle={step === 1 ? t('Etapa 1 de 3 · Sua conta de recrutamento') : step === 2 ? t('Etapa 2 de 3 · Teste grátis, plano e confirmação') : t('Etapa 3 de 3 · Confirme seu e-mail')}
       footer={<>{t('Já tem conta?')} <Link href="/login" className="font-semibold text-white underline">{t('Entrar')}</Link></>}>
       <div className="mb-5 flex gap-2" aria-hidden="true">
-        {[1, 2].map((n) => <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600' : 'bg-zinc-200'}`} />)}
+        {[1, 2, 3].map((n) => <span key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? 'bg-gradient-to-r from-fuchsia-500 to-purple-600' : 'bg-zinc-200'}`} />)}
       </div>
 
       {step === 1 ? (
@@ -214,7 +245,7 @@ function CadastroForm() {
           {error && <AuthAlert>{error}</AuthAlert>}
           <button type="submit" className={authButton}>{t('Continuar')}</button>
         </form>
-      ) : (
+      ) : step === 2 ? (
         <form onSubmit={submit} className="space-y-4">
           {plansError && <AuthAlert>{plansError} <button type="button" className="font-semibold underline" onClick={loadPlans}>Tentar de novo</button></AuthAlert>}
           {!plansError && plans === null && <p role="status" className="text-sm text-zinc-500">{t('Carregando planos…')}</p>}
@@ -251,6 +282,16 @@ function CadastroForm() {
             <button type="submit" disabled={loading || !signupEnabled || !accepted || Boolean(plan && !plan.isFree && !currentQuote)} className={authButton}>{loading ? t('Criando conta…') : plan?.isFree ? t('Criar minha conta') : t('Criar conta e começar teste grátis')}</button>
           </div>
           <TurnstileWidget />
+        </form>
+      ) : (
+        <form onSubmit={verifyEmailCode} className="space-y-4">
+          <AuthAlert kind="info">Enviamos um código de 6 dígitos para <strong>{form.email}</strong>. Digite-o abaixo para confirmar seu e-mail.</AuthAlert>
+          <Field id="c-verification" label="Código de confirmação">
+            <input id="c-verification" required inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={`${authInput} text-center text-xl tracking-[0.45em]`} value={verificationCode} onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          </Field>
+          {error && <AuthAlert>{error}</AuthAlert>}
+          <button type="submit" disabled={loading || verificationCode.length !== 6} className={authButton}>{loading ? 'Confirmando…' : 'Confirmar e-mail'}</button>
+          <button type="button" disabled={loading} onClick={resendVerification} className="block w-full text-center text-sm font-semibold text-purple-700 underline">Enviar outro código</button>
         </form>
       )}
     </AuthShell>

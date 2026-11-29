@@ -13,6 +13,10 @@ describe('correcoes encontradas na varredura', () => {
     expect(untouched.location).toBeUndefined();
     expect('workMode' in untouched).toBe(false);
   });
+  it('salario alvo de compatibilidade fica dentro da faixa divulgada ao recrutador', () => {
+    expect(() => jobs.normalizeJob({ title: 'X', description: 'Y', salaryMin: 2000, salaryTarget: 3500, salaryMax: 3000 } as any))
+      .toThrow('O salario alvo precisa ficar dentro da faixa salarial informada.');
+  });
   it('curriculo: so DOCX de verdade (zip/xlsx renomeado e recusado)', () => {
     const docx = makeZip([{ name: '[Content_Types].xml', data: Buffer.from('<Types/>') }, { name: 'word/document.xml', data: Buffer.from('<w:document/>') }]);
     const xlsx = makeZip([{ name: '[Content_Types].xml', data: Buffer.from('<Types/>') }, { name: 'xl/workbook.xml', data: Buffer.from('<workbook/>') }]);

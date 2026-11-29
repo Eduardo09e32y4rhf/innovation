@@ -169,6 +169,9 @@ export class CriterionInputDto {
 
   @IsOptional() @IsBoolean()
   isMandatory?: boolean;
+
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(80)
+  minYears?: number | null;
 }
 
 export class SaveCriteriaDto {

@@ -13,6 +13,9 @@ import { PLATFORM_FILTERS } from '@/app/components/support/support-model';
 /** Fila de atendimento da plataforma: mesmos componentes da empresa, mais nota interna, atribuir, prioridade, situação e duplicado. */
 export function SuporteView() {
   const { user, isDev } = useAuth();
+  const role = String(user?.profile || user?.role || '').toUpperCase();
+  const isSupportAgent = role === 'DEV' || role === 'COMERCIAL';
+  const isN2 = role === 'DEV';
   const router = useRouter();
   const params = useParams();
   const query = useSearchParams();
@@ -22,23 +25,24 @@ export function SuporteView() {
   const workspaceApi = useMemo(() => platformSupportWorkspaceApi(companyId || undefined), [companyId]);
 
   useEffect(() => {
-    if (user && !isDev) router.push(`/${tenant}/dashboard`);
-  }, [user, isDev, router, tenant]);
+    if (user && !isSupportAgent) router.push(`/${tenant}/dashboard`);
+  }, [user, isSupportAgent, router, tenant]);
 
-  if (!isDev) return null;
+  if (!isSupportAgent) return null;
 
   return (
     <div className="w-full min-w-0 px-[var(--page-pad-x)] py-[var(--page-pad-y)]">
       <div className="flex min-w-0 flex-col gap-4">
         <PageHeader
           title="Suporte operacional"
-          subtitle={companyId ? 'Fila da empresa selecionada. Notas internas ficam visíveis só para a equipe.' : 'Fila global de atendimento. Notas internas ficam visíveis só para a equipe.'}
+          subtitle={companyId ? `Fila da empresa selecionada · ${isN2 ? 'N2 técnico' : 'N1 atendimento'}.` : `Fila global de atendimento · ${isN2 ? 'N2 técnico' : 'N1 atendimento'}.`}
         />
         <SupportWorkspace
           mode="platform" userId={user?.id} api={workspaceApi} filters={PLATFORM_FILTERS} initialTicketId={ticketId}
+          includeInternal={isN2} allowInternal={isN2}
           emptyListText="Nenhum chamado na fila."
-          refundBlock={(ticket, refresh) => <RefundBlock ticket={ticket} userId={user?.id} isPlatform onChanged={refresh} />}
-          renderActions={(ticket, refresh) => <PlatformActions ticket={ticket} userId={user?.id} onChanged={refresh} />}
+          refundBlock={(ticket, refresh) => <RefundBlock ticket={ticket} userId={user?.id} isPlatform={isN2} onChanged={refresh} />}
+          renderActions={(ticket, refresh) => <PlatformActions ticket={ticket} userId={user?.id} isN2={isN2} onChanged={refresh} />}
         />
       </div>
     </div>

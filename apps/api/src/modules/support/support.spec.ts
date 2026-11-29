@@ -22,9 +22,9 @@ describe('SupportAuthorizationService (Multi-Tenant & Security Tests)', () => {
     await expect(authService.assertCanCreateTicket(actor, 'user-2')).rejects.toThrow(ForbiddenException);
   });
 
-  it('should still deny CONSULTA and COMERCIAL from creating a support ticket', async () => {
+  it('deve permitir CONSULTA e COMERCIAL criarem chamados', async () => {
     for (const role of ['CONSULTA', 'COMERCIAL']) {
-      await expect(authService.assertCanCreateTicket({ sub: 'u', companyId: 'company-a', role } as any)).rejects.toThrow(ForbiddenException);
+      await expect(authService.assertCanCreateTicket({ sub: 'u', companyId: 'company-a', role } as any)).resolves.toBe(true);
     }
   });
 
@@ -48,5 +48,14 @@ describe('SupportAuthorizationService (Multi-Tenant & Security Tests)', () => {
   it('should allow DEV to add INTERNAL notes', () => {
     const actor = { sub: 'dev-1', companyId: 'company-dev', role: 'DEV' } as any;
     expect(() => authService.assertCanCreateInternalNote(actor)).not.toThrow();
+  });
+
+  it('deve liberar COMERCIAL como N1 e manter a restrição de N2', () => {
+    const n1 = { sub: 'n1', companyId: 'platform', role: 'COMERCIAL' } as any;
+    const n2 = { sub: 'n2', companyId: 'platform', role: 'DEV' } as any;
+    expect(() => authService.assertCanViewPlatformSupport(n1)).not.toThrow();
+    expect(() => authService.assertCanManageTicket(n1)).not.toThrow();
+    expect(() => authService.assertCanCreateInternalNote(n1)).toThrow(ForbiddenException);
+    expect(() => authService.assertCanCreateInternalNote(n2)).not.toThrow();
   });
 });

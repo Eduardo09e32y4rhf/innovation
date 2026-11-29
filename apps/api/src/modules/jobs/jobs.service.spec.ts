@@ -19,6 +19,62 @@ function setup() {
 }
 
 describe('JobsService', () => {
+  it('keeps internal salary analysis fields private in public job payloads', () => {
+    const { service } = setup();
+    const publicJob = (service as any).toPublicJob({
+      id: 'job-1', salaryHidden: true, salaryMin: 4000, salaryMax: 6000, salaryRange: 'R$ 4-6 mil',
+      salaryTarget: 5000, salaryTolerance: 0.1, hardSalary: true, matchWeights: { salary: 25 },
+    });
+
+    expect(publicJob).toMatchObject({ salaryMin: null, salaryMax: null, salaryRange: null, salaryHidden: true });
+    expect(publicJob).not.toHaveProperty('salaryTarget');
+    expect(publicJob).not.toHaveProperty('salaryTolerance');
+    expect(publicJob).not.toHaveProperty('hardSalary');
+    expect(publicJob).not.toHaveProperty('matchWeights');
+
+    const optedIn = (service as any).toPublicJob({ salaryHidden: false, salaryMin: 4000, salaryMax: 6000, salaryTarget: 5000 });
+    expect(optedIn).toMatchObject({ salaryMin: 4000, salaryMax: 6000, salaryHidden: false });
+    expect(optedIn).not.toHaveProperty('salaryTarget');
+  });
+
+  it('recalculates compatibility in batches without a fixed application cap', async () => {
+    const ids = Array.from({ length: 500 }, (_, index) => `application-${String(index).padStart(3, '0')}`);
+    const repository = { applicationIdsForRescore: vi.fn()
+      .mockResolvedValueOnce(ids)
+      .mockResolvedValueOnce(['application-500'])
+      .mockResolvedValueOnce([]) } as any;
+    const queue = { addBulk: vi.fn().mockResolvedValue([]) } as any;
+    const service = new JobsService(repository, {} as any, {} as any, {} as any, {} as any, {} as any, undefined, undefined, undefined, undefined, queue);
+
+    await expect(service.rescore('company-1', 'job-1')).resolves.toEqual({ queued: 501 });
+    expect(repository.applicationIdsForRescore).toHaveBeenNthCalledWith(1, 'company-1', 'job-1', undefined, 500);
+    expect(repository.applicationIdsForRescore).toHaveBeenNthCalledWith(2, 'company-1', 'job-1', 'application-499', 500);
+    expect(queue.addBulk).toHaveBeenCalledTimes(2);
+    expect(queue.addBulk.mock.calls.flatMap(([jobs]: [Array<{ data: { applicationId: string } }>]) => jobs.map(({ data }) => data.applicationId))).toHaveLength(501);
+  });
+
+  it('saves the minimum experience requirement used by explainable matching', async () => {
+    const tx = { jobCriterion: {
+      findMany: vi.fn().mockResolvedValue([{ id: 'criterion-1' }]),
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      update: vi.fn().mockResolvedValue({ id: 'criterion-1' }),
+      create: vi.fn(),
+    } };
+    const prisma = {
+      job: { findFirst: vi.fn().mockResolvedValue({ id: 'job-1' }) },
+      $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+      jobCriterion: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const recruitment = new RecruitmentService(prisma as any);
+
+    await recruitment.saveCriteria('company-1', 'job-1', { criteria: [{ id: 'criterion-1', name: 'Vendas', weight: 3, minYears: 4 }] } as any);
+
+    expect(tx.jobCriterion.update).toHaveBeenCalledWith({
+      where: { id: 'criterion-1' },
+      data: expect.objectContaining({ minYears: 4 }),
+    });
+  });
+
   it('converts a candidate through the transactional hire repository', async () => {
     const { service, repository } = setup();
     repository.hire.mockResolvedValue({

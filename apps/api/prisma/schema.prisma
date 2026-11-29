@@ -1284,7 +1284,7 @@ model AuditLog {
 
 /// Campaigns of prospect invitation messages sent by the commercial team.
 model EmailCampaign {
-  id          String                @id @default(uuid()) @db.Uuid
+  id          String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   createdById String                @db.Uuid
   subject     String
   bodyText    String                @db.Text
@@ -1296,7 +1296,7 @@ model EmailCampaign {
 }
 
 model EmailRecipient {
-  id             String               @id @default(uuid()) @db.Uuid
+  id             String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   campaignId     String               @db.Uuid
   campaign       EmailCampaign        @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   email          String
@@ -1314,7 +1314,7 @@ model EmailRecipient {
 }
 
 model TrialInvite {
-  id               String    @id @default(uuid()) @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email            String    @unique
   lastInviteSentAt DateTime?
   activatedAt      DateTime?
@@ -1324,7 +1324,7 @@ model TrialInvite {
 }
 
 model PlatformNotice {
-  id          String             @id @default(uuid()) @db.Uuid
+  id          String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title       String
   body        String             @db.Text
   type        PlatformNoticeType @default(FEATURE)
@@ -1334,7 +1334,7 @@ model PlatformNotice {
 }
 
 model PlatformNoticeRead {
-  id         String         @id @default(uuid()) @db.Uuid
+  id         String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   noticeId   String         @db.Uuid
   notice     PlatformNotice @relation(fields: [noticeId], references: [id], onDelete: Cascade)
   tenantId   String         @db.Uuid
@@ -1435,8 +1435,18 @@ model Job {
   seniority      String?
   openings       Int       @default(1)
   salaryMin      Int?
+  /// Alvo interno de remuneração para comparação; nunca exposto nas respostas públicas.
+  salaryTarget   Int?
   salaryMax      Int?
-  salaryHidden   Boolean   @default(false)
+  salaryHidden   Boolean   @default(true)
+  /// Configuração do ranking explicável (pesos por critério). Não decide a contratação.
+  matchWeights   Json?
+  urgency        String    @default("NORMAL")
+  desiredStartDate DateTime?
+  maxRadiusKm    Int?
+  hardRadius     Boolean   @default(false)
+  salaryTolerance Float    @default(0.1)
+  hardSalary     Boolean   @default(false)
   deadline       DateTime?
   requirements   String[]  @default([])
   pipelineId     String?   @db.Uuid
@@ -1581,6 +1591,7 @@ model JobCriterion {
   kind     String @default("SKILL")
   value    String?
   isMandatory Boolean @default(true)
+  minYears Int?
 
   job         Job                     @relation(fields: [jobId], references: [id], onDelete: Cascade)
   evaluations ApplicationEvaluation[]
@@ -1771,6 +1782,18 @@ model Application {
   favorite        Boolean           @default(false)
   rejectionReason String?
   score           Int?
+  /// Sinais opcionais fornecidos para esta candidatura; separados da triagem de perguntas (`score`).
+  postalCode       String?  @db.VarChar(9)
+  salaryExpectation Decimal? @db.Decimal(12, 2)
+  availableFrom    DateTime?
+  yearsExperience  Int?
+  reportedSkills   String[] @default([])
+  /// Resultado calculado automaticamente; nunca altera o status nem substitui a decisão do RH.
+  matchingScore    Int?
+  matchingFit      String?
+  matchingBreakdown Json?
+  matchingFlags    String[] @default([])
+  matchingCalculatedAt DateTime?
   knockedOut      Boolean           @default(false)
   knockoutReason  String?
   selectedAt      DateTime?
@@ -1807,6 +1830,7 @@ model Application {
   @@unique([companyId, candidateId, jobId])
   @@index([companyId])
   @@index([companyId, jobId, stageId])
+  @@index([companyId, jobId, matchingFit])
 }
 
 model FinancialTransaction {
@@ -4071,7 +4095,7 @@ model CandidatePortalAssessment {
 }
 
 model CandidateSavedJob {
-  id        String   @id @default(uuid()) @db.Uuid
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId String   @db.Uuid
   jobId     String   @db.Uuid
   savedAt   DateTime @default(now())
@@ -4084,7 +4108,7 @@ model CandidateSavedJob {
 }
 
 model CandidateMissionLog {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId   String   @db.Uuid
   missionKey  String
   xpEarned    Int

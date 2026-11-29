@@ -17,8 +17,11 @@ export class MfaCodeDto {
 }
 
 export class VerifyEmailDto {
-  @IsString() @MaxLength(2000)
-  token!: string;
+  @IsOptional() @IsString() @MaxLength(2000)
+  token?: string;
+
+  @IsOptional() @IsString() @Length(6, 6)
+  code?: string;
 }
 
 export class MfaDisableDto {

@@ -94,7 +94,7 @@ export function CareersCatalog({ companyId, marketplace = false }: { companyId?:
           <span className="text-lg font-extrabold tracking-tight sm:text-xl">{companyId ? company.name : <>innovation<span className="text-[#7240da]">.</span></>}          <small className="mt-0.5 block text-[10px] font-medium tracking-[2.4px] text-[#736d80]">{companyId ? t('PORTAL DE CARREIRAS') : t('RH · CARREIRAS')}</small></span>
         </Link>
         <nav aria-label={t('Navegação')} className="flex items-center gap-4 text-[13px] sm:gap-7">
-          <a href="#career-content" className="hidden text-[#7240da] sm:inline">{t('Explorar vagas')}</a>
+          <a href="#career-content" className="hidden min-h-11 items-center text-[#7240da] sm:inline-flex">{t('Explorar vagas')}</a>
           {companyId && <Link href="/carreiras" className="hidden sm:inline">{t('Todas as empresas')}</Link>}
           <CandidateHeaderAction />
           <LanguageSwitcher />

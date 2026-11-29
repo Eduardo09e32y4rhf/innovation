@@ -53,7 +53,7 @@ export class PlatformSupportController {
   @Get('stats')
   async getStats(@Req() req: any) {
     this.authService.assertCanViewPlatformSupport(req.user);
-    const tickets = await this.supportService.listTickets(req.user);
+    const tickets = await this.supportService.listPlatformTickets(req.user);
     return {
       new: tickets.filter(t => t.status === 'NEW').length,
       triage: tickets.filter(t => t.status === 'TRIAGE').length,
@@ -70,7 +70,7 @@ export class PlatformSupportController {
   @Get('tickets')
   async listTickets(@Req() req: any, @Query() query: ListSupportTicketsQueryDto) {
     this.authService.assertCanViewPlatformSupport(req.user);
-    return this.supportService.listTickets(req.user, query);
+    return this.supportService.listPlatformTickets(req.user, query);
   }
 
   @Get('tickets/:id')
@@ -80,7 +80,7 @@ export class PlatformSupportController {
   }
 
   @Patch('tickets/:id/assign')
-  @Roles('DEV')
+  @Roles('DEV', 'COMERCIAL')
   async assignTicket(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() body: AssignTicketDto) {
     const userId = body.userId;
     this.authService.assertCanManageTicket(req.user);
@@ -90,7 +90,7 @@ export class PlatformSupportController {
   }
 
   @Patch('tickets/:id/priority')
-  @Roles('DEV')
+  @Roles('DEV', 'COMERCIAL')
   async updatePriority(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateSupportPriorityDto) {
     const priority: SupportTicketPriority = body.priority;
     this.authService.assertCanManageTicket(req.user);
@@ -100,7 +100,7 @@ export class PlatformSupportController {
   }
 
   @Patch('tickets/:id/status')
-  @Roles('DEV')
+  @Roles('DEV', 'COMERCIAL')
   async updateStatus(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() body: UpdateSupportStatusDto) {
     this.authService.assertCanManageTicket(req.user);
     const status = body.status as SupportTicketStatus;
@@ -118,7 +118,7 @@ export class PlatformSupportController {
   }
 
   @Post('tickets/:id/messages')
-  @Roles('DEV')
+  @Roles('DEV', 'COMERCIAL')
   async addMessage(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() data: AddSupportMessageDto) {
     return this.supportService.addMessage(req.user, id, data.message, 'PUBLIC');
   }
@@ -130,7 +130,7 @@ export class PlatformSupportController {
   }
 
   @Post('tickets/:id/resolve')
-  @Roles('DEV')
+  @Roles('DEV', 'COMERCIAL')
   async resolveTicket(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
     this.authService.assertCanManageTicket(req.user);
     const ticket = await this.repository.updateTicket(id, { status: 'RESOLVED', resolvedAt: new Date() });
@@ -141,7 +141,7 @@ export class PlatformSupportController {
 
   @HttpCode(200)
   @Post('tickets/:id/close')
-  @Roles('DEV')
+  @Roles('DEV', 'COMERCIAL')
   async closeTicket(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
     return this.supportService.closeTicket(req.user, id);
   }

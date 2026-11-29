@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { BullModule } from '@nestjs/bull';
 import { CandidateAssessmentsController } from './candidate-assessments.controller';
 import { CandidateAssessmentsService } from './candidate-assessments.service';
 import { CandidateApplicationGuard } from './candidate-application.guard';
@@ -47,12 +48,13 @@ import { InterviewFollowupService } from './interview-followup.service';
 import { JobOfferService } from './job-offer.service';
 import { RecruiterNotifierService } from './recruiter-notifier.service';
 import { RecruitmentWorkflowService } from './recruitment-workflow.service';
+import { ApplicationMatchingProcessor } from './application-matching.processor';
 
 @Module({
   // RecruitmentController precisa vir antes: suas rotas estáticas (/jobs/pipeline, /jobs/stats...) não podem cair em /jobs/:id.
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, BullModule.registerQueue({ name: 'application-matching' })],
   controllers: [CandidateAssessmentsController, CareerMatchController, CandidateComparisonController, PublicInternalJobsController, CandidateActionsController, PublicCandidateActionsController, RecruitmentController, RecruitmentPrivacyController, PublicCandidateController, RecruitmentMetricsController, JobWorkflowController, InternalJobsController, JobsController, RecruitmentDocumentsController, PublicJobsController, PublicCandidateDocumentsController, CandidateAccountController, TalentPoolController, CandidateAdminController],
-  providers: [CandidateApplicationGuard, CandidateAssessmentsService, CandidateComparisonService, JobAuditService, RecruitmentWorkflowService, RecruiterNotifierService, InterviewFollowupService, JobOfferService, AssessmentsService, TalentPoolService, CandidateAdminService, CandidateAccountService, CandidateAuthGuard, JobWorkflowService, JobTemplatesService, RecruitmentPrivacyService, RecruitmentMetricsService, InternalJobsService, JobsRepository, JobsService, JobsStorageService, RecruitmentService, JobScopeService, CandidateDocumentScanner, RecruitmentDocumentsService, CandidateConsentService, RecruitmentDocumentsCron, JobExpiryService, JobExpiryCron, CandidateDeadlinesService, CandidateDeadlinesCron],
+  providers: [CandidateApplicationGuard, CandidateAssessmentsService, CandidateComparisonService, ApplicationMatchingProcessor, JobAuditService, RecruitmentWorkflowService, RecruiterNotifierService, InterviewFollowupService, JobOfferService, AssessmentsService, TalentPoolService, CandidateAdminService, CandidateAccountService, CandidateAuthGuard, JobWorkflowService, JobTemplatesService, RecruitmentPrivacyService, RecruitmentMetricsService, InternalJobsService, JobsRepository, JobsService, JobsStorageService, RecruitmentService, JobScopeService, CandidateDocumentScanner, RecruitmentDocumentsService, CandidateConsentService, RecruitmentDocumentsCron, JobExpiryService, JobExpiryCron, CandidateDeadlinesService, CandidateDeadlinesCron],
 })
 export class JobsModule {}
 

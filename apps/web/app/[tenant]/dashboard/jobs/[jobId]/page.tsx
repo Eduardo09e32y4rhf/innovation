@@ -190,6 +190,7 @@ export default function JobCandidatesPage() {
           {['DEV', 'ADMIN', 'RH'].includes(role) && job.data?.status === 'OPEN' && <Link href={`${base}/talentos?vaga=${jobId}`} className="btn btn-outline btn-md">Buscar talentos</Link>}
           {canEdit && <Link href={`${base}/${jobId}/teste`} className="btn btn-outline btn-md">Teste técnico</Link>}
           {canEdit && <Link href={`${base}/${jobId}/edit`} className="btn btn-outline btn-md"><Pencil size={16} aria-hidden="true" /> Editar vaga</Link>}
+          {canEdit && jobData && <Button variant="outline" onClick={async () => { try { const result = await jobsApi.rescore(jobId); toast.success(`${result.queued} candidatura(s) enviada(s) para análise de compatibilidade.`); } catch (cause) { toast.error(message(cause, 'Não foi possível recalcular a compatibilidade.')); } }}>Recalcular compatibilidade</Button>}
           {jobData?.isInternal && jobData.lifecycle?.acceptsApplications && <Button variant="outline" onClick={() => setInternalOpen(true)}><UserPlus size={16} aria-hidden="true" /> Adicionar candidato interno</Button>}
           {jobData && ['DEV', 'ADMIN', 'RH'].includes(role) && <Button variant="outline" aria-pressed={showCosts} onClick={() => setShowCosts((open) => !open)}><Wallet size={16} aria-hidden="true" /> Custos</Button>}
           {jobData && role !== 'GESTOR' && <Button variant="outline" aria-pressed={showHistory} onClick={() => setShowHistory((open) => !open)}><History size={16} aria-hidden="true" /> Histórico</Button>}

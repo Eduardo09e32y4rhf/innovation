@@ -25,12 +25,17 @@ const STEPS = ['Tipo e cargo', 'Detalhes da vaga', 'Triagem', 'Etapas e avaliaç
 const EMPLOYMENT_OPTIONS = ['CLT', 'PJ', 'ESTAGIO', 'TEMPORARIO', 'JOVEM_APRENDIZ'];
 const SENIORITY = ['Estágio', 'Júnior', 'Pleno', 'Sênior', 'Especialista', 'Liderança'];
 type Kind = 'EXTERNAL' | 'INTERNAL' | 'CONFIDENTIAL';
+const DEFAULT_MATCH_WEIGHTS = { distance: 20, salary: 25, requirements: 30, experience: 15, availability: 10 } as const;
+const MATCH_WEIGHT_LABELS = { distance: 'Distância', salary: 'Remuneração', requirements: 'Requisitos', experience: 'Experiência', availability: 'Disponibilidade' } as const;
 
 interface Draft {
   kind: Kind; title: string; department: string; location: string; workMode: string; employmentType: string; seniority: string; openings: number;
   description: string; requirementsText: string; benefitsText: string; interviewGuideText: string;
   translations: Record<JobLocale, { title: string; description: string; requirementsText: string; benefitsText: string }>;
-  salaryMin: string; salaryMax: string; salaryHidden: boolean; pcd: boolean; costAmount: string; deadline: string; status: JobStatus;
+  salaryMin: string; salaryMax: string; salaryTarget: string; salaryTolerance: string; hardSalary: boolean;
+  matchWeights: Record<keyof typeof DEFAULT_MATCH_WEIGHTS, number>;
+  urgency: 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL'; desiredStartDate: string; maxRadiusKm: string; hardRadius: boolean;
+  salaryHidden: boolean; pcd: boolean; costAmount: string; deadline: string; status: JobStatus;
   questions: Question[]; criteria: Criterion[]; screeningMinScore: number | null; screeningAction: 'FLAG' | 'REJECT';
   requiredDocuments: string[];
 }
@@ -42,7 +47,10 @@ const EMPTY: Draft = {
     en: { title: '', description: '', requirementsText: '', benefitsText: '' },
     es: { title: '', description: '', requirementsText: '', benefitsText: '' },
   },
-  salaryMin: '', salaryMax: '', salaryHidden: false, pcd: false, costAmount: '', deadline: '', status: 'DRAFT',
+  salaryMin: '', salaryMax: '', salaryTarget: '', salaryTolerance: '0.1', hardSalary: false,
+  matchWeights: { ...DEFAULT_MATCH_WEIGHTS },
+  urgency: 'NORMAL', desiredStartDate: '', maxRadiusKm: '', hardRadius: false,
+  salaryHidden: true, pcd: false, costAmount: '', deadline: '', status: 'DRAFT',
   questions: [], criteria: [], screeningMinScore: null, screeningAction: 'REJECT', requiredDocuments: [],
 };
 
@@ -67,7 +75,10 @@ function validate(draft: Draft): { step: number; message: string }[] {
   if (!draft.description.trim()) issues.push({ step: 1, message: 'Descreva a vaga.' });
   const min = toWholeReais(draft.salaryMin) ?? null;
   const max = toWholeReais(draft.salaryMax) ?? null;
+  const target = toWholeReais(draft.salaryTarget) ?? null;
   if (min !== null && max !== null && min > max) issues.push({ step: 1, message: 'O salário mínimo não pode ser maior que o máximo.' });
+  if (target !== null && ((min !== null && target < min) || (max !== null && target > max))) issues.push({ step: 1, message: 'O salário alvo precisa ficar dentro da faixa informada.' });
+  if (!Object.values(draft.matchWeights).some((weight) => weight > 0)) issues.push({ step: 1, message: 'Defina peso em pelo menos um critério de compatibilidade.' });
   draft.questions.forEach((question, index) => {
     if (!question.label.trim()) issues.push({ step: 2, message: `A pergunta ${index + 1} está sem texto.` });
     if (['SELECT', 'MULTI'].includes(question.type) && question.options.length < 2) issues.push({ step: 2, message: `A pergunta ${index + 1} precisa de ao menos 2 opções.` });
@@ -111,9 +122,14 @@ export function JobWizard({ jobId }: { jobId?: string }) {
           employmentType: job.employmentType ?? '', seniority: job.seniority ?? '', openings: job.openings ?? 1,
           description: job.description, requirementsText: (job.requirements ?? []).join('\n'), benefitsText: (job.benefits ?? []).join('\n'), interviewGuideText: (job.interviewGuide ?? []).join('\n'),
           salaryMin: job.salaryMin != null ? String(job.salaryMin) : '', salaryMax: job.salaryMax != null ? String(job.salaryMax) : '',
+          salaryTarget: job.salaryTarget != null ? String(job.salaryTarget) : '', salaryTolerance: String(job.salaryTolerance ?? 0.1),
+          matchWeights: { ...DEFAULT_MATCH_WEIGHTS, ...(job.matchWeights ?? {}) },
+          hardSalary: Boolean(job.hardSalary), urgency: job.urgency ?? 'NORMAL',
+          desiredStartDate: job.desiredStartDate ? job.desiredStartDate.slice(0, 10) : '',
+          maxRadiusKm: job.maxRadiusKm != null ? String(job.maxRadiusKm) : '', hardRadius: Boolean(job.hardRadius),
           salaryHidden: job.salaryHidden, pcd: Boolean(job.pcd), costAmount: job.costAmount != null ? String(job.costAmount).replace('.', ',') : '', deadline: job.deadline ? job.deadline.slice(0, 10) : '', status: job.status,
           questions: questions.map(({ id, label, type, required, options, knockout, scoreRule, translations }) => ({ id, label, type, required, options: options ?? [], knockout: knockout ?? null, scoreRule: scoreRule ?? null, translations: translations ?? {} })),
-          criteria: criteria.map(({ id, name, weight }) => ({ id, name, weight })),
+          criteria: criteria.map(({ id, name, weight, kind, value, isMandatory, minYears }) => ({ id, name, weight, kind, value, isMandatory, minYears })),
           screeningMinScore: job.screeningMinScore ?? null, screeningAction: job.screeningAction ?? 'REJECT',
           requiredDocuments: (job.requiredDocuments ?? []).map((item) => item.label),
           translations: {
@@ -196,6 +212,12 @@ export function JobWizard({ jobId }: { jobId?: string }) {
         openings: Math.max(1, Number(draft.openings) || 1),
         requirements: lines(draft.requirementsText), benefits: lines(draft.benefitsText), interviewGuide: lines(draft.interviewGuideText).slice(0, 30),
         salaryMin: toWholeReais(draft.salaryMin) ?? null, salaryMax: toWholeReais(draft.salaryMax) ?? null,
+        salaryTarget: toWholeReais(draft.salaryTarget) ?? null,
+        matchWeights: draft.matchWeights,
+        salaryTolerance: Math.max(0, Math.min(2, Number(draft.salaryTolerance) || 0)), hardSalary: draft.hardSalary,
+        urgency: draft.urgency, desiredStartDate: draft.desiredStartDate || null,
+        maxRadiusKm: draft.maxRadiusKm ? Math.max(1, Math.min(500, Number(draft.maxRadiusKm) || 1)) : null,
+        hardRadius: draft.hardRadius,
         salaryHidden: draft.salaryHidden, pcd: draft.pcd, ...(canSeeCost ? { costAmount: toMoney(draft.costAmount) ?? null } : {}), deadline: draft.deadline || null, status,
         isInternal: draft.kind === 'INTERNAL', confidential: draft.kind === 'CONFIDENTIAL',
         screeningMinScore: draft.screeningMinScore, screeningAction: draft.screeningAction,
@@ -369,7 +391,31 @@ export function JobWizard({ jobId }: { jobId?: string }) {
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Salário de (R$)"><input inputMode="decimal" className={inputClass} placeholder="2.000" value={draft.salaryMin} onChange={(event) => set('salaryMin', event.target.value)} /></Field>
                 <Field label="até (R$)"><input inputMode="decimal" className={inputClass} placeholder="2.500" value={draft.salaryMax} onChange={(event) => set('salaryMax', event.target.value)} /></Field>
-                <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-4 w-4" checked={draft.salaryHidden} onChange={(event) => set('salaryHidden', event.target.checked)} /> Não mostrar o salário (aparece &quot;A combinar&quot;)</label>
+                <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-4 w-4" checked={draft.salaryHidden} onChange={(event) => set('salaryHidden', event.target.checked)} /> Ocultar a faixa salarial do portal público</label>
+                <details className="rounded-xl border border-border bg-bg-sub/40 p-4 sm:col-span-2">
+                  <summary className="min-h-10 cursor-pointer content-center font-semibold">Compatibilidade do perfil (opcional, uso interno do RH)</summary>
+                  <p className="mb-4 text-sm text-fg-sub">A análise explica os pontos de compatibilidade para ajudar a priorizar a revisão. Não elimina nem aprova candidaturas. A pretensão salarial é privada e não aparece no portal público.</p>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Salário alvo interno (R$)" hint="Informe um valor entre o mínimo e o máximo; serve apenas para comparar com a pretensão do candidato."><input inputMode="decimal" className={inputClass} placeholder="2.300" value={draft.salaryTarget} onChange={(event) => set('salaryTarget', event.target.value)} /></Field>
+                    <Field label="Urgência da contratação"><select className={inputClass} value={draft.urgency} onChange={(event) => set('urgency', event.target.value as Draft['urgency'])}><option value="LOW">Baixa</option><option value="NORMAL">Normal</option><option value="HIGH">Alta</option><option value="CRITICAL">Crítica</option></select></Field>
+                    <Field label="Data desejada para início"><input type="date" className={inputClass} value={draft.desiredStartDate} onChange={(event) => set('desiredStartDate', event.target.value)} /></Field>
+                    <Field label="Raio de deslocamento (km)" hint="Distância aproximada pelo CEP, apenas em vagas presenciais ou híbridas."><input type="number" min={1} max={500} className={inputClass} placeholder="Ex.: 30" value={draft.maxRadiusKm} onChange={(event) => set('maxRadiusKm', event.target.value)} /></Field>
+                    <Field label="Tolerância acima do salário máximo (%)" hint="Sinaliza uma possível negociação; não elimina ninguém."><input type="number" min={0} max={200} className={inputClass} value={Math.round(Number(draft.salaryTolerance || 0) * 100)} onChange={(event) => set('salaryTolerance', String(Number(event.target.value) / 100))} /></Field>
+                    <fieldset className="space-y-3 rounded-lg border border-border p-3 sm:col-span-2">
+                      <legend className="px-1 text-sm font-semibold">Peso de cada critério</legend>
+                      <p className="text-xs text-fg-sub">Os valores sugeridos somam 100. Critérios sem dados são ignorados na nota.</p>
+                      {Object.entries(MATCH_WEIGHT_LABELS).map(([key, label]) => {
+                        const name = key as keyof typeof DEFAULT_MATCH_WEIGHTS;
+                        const value = draft.matchWeights[name];
+                        return <label key={name} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm"><span>{label}</span><span className="tabular-nums text-fg-sub">{value}</span><input className="col-span-2 w-full accent-[var(--color-brand)]" type="range" min={0} max={100} step={5} value={value} aria-label={`Peso: ${label}`} onChange={(event) => set('matchWeights', { ...draft.matchWeights, [name]: Number(event.target.value) })} /></label>;
+                      })}
+                    </fieldset>
+                    <div className="flex flex-col justify-center gap-2 text-sm">
+                      <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4" checked={draft.hardRadius} onChange={(event) => set('hardRadius', event.target.checked)} /> Sinalizar com alerta forte quem estiver fora do raio</label>
+                      <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4" checked={draft.hardSalary} onChange={(event) => set('hardSalary', event.target.checked)} /> Sinalizar com alerta forte quem superar a tolerância salarial</label>
+                    </div>
+                  </div>
+                </details>
                 <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-4 w-4" checked={draft.pcd} onChange={(event) => set('pcd', event.target.checked)} /> Vaga afirmativa para pessoas com deficiência (PCD): mostra o selo &quot;Vaga PCD&quot; na página pública</label>
                 {canSeeCost && <Field label="Custo do recrutamento (R$)" hint="Anúncios, agência, testes. Usado no custo por contratação dos relatórios. Só RH e administradores veem."><input inputMode="decimal" className={inputClass} placeholder="1.500,00" value={draft.costAmount} onChange={(event) => set('costAmount', event.target.value)} /></Field>}
                 <Field label="Inscrições até" hint="Depois desta data a vaga para de receber candidaturas. Em branco = sem prazo."><input type="date" className={inputClass} value={draft.deadline} onChange={(event) => set('deadline', event.target.value)} /></Field>
@@ -432,10 +478,11 @@ export function JobWizard({ jobId }: { jobId?: string }) {
                 })}</div>
                 <ul className="space-y-2">
                   {draft.criteria.map((criterion, index) => (
-                    <li key={criterion.id ?? index} className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-[minmax(120px,1fr)_130px_minmax(120px,1fr)_140px_110px_56px_auto]">
+                    <li key={criterion.id ?? index} className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border p-2 sm:grid-cols-[minmax(120px,1fr)_130px_minmax(120px,1fr)_100px_140px_110px_56px_auto]">
                       <input className={inputClass} aria-label={`Critério ${index + 1}`} value={criterion.name} maxLength={80} onChange={(event) => set('criteria', draft.criteria.map((item, i) => (i === index ? { ...item, name: event.target.value } : item)))} />
                       <select className={inputClass} aria-label={`Tipo do critério ${index + 1}`} value={criterion.kind ?? 'SKILL'} onChange={(event) => set('criteria', draft.criteria.map((item, i) => (i === index ? { ...item, kind: event.target.value as Criterion['kind'] } : item)))}><option value="SKILL">Conhecimento</option><option value="EDUCATION">Escolaridade</option><option value="CNH">CNH</option></select>
                       <input className={inputClass} aria-label={`Valor ou categorias aceitas ${index + 1}`} placeholder={(criterion.kind ?? 'SKILL') === 'CNH' ? 'A, B, AB' : (criterion.kind ?? 'SKILL') === 'EDUCATION' ? 'Ensino médio' : 'Termo a identificar'} value={criterion.value ?? ''} maxLength={100} onChange={(event) => set('criteria', draft.criteria.map((item, i) => (i === index ? { ...item, value: event.target.value } : item)))} />
+                      <input type="number" min={0} max={80} step={1} className={inputClass} aria-label={`Experiência mínima em anos para critério ${index + 1}`} placeholder="Anos" value={criterion.minYears ?? ''} onChange={(event) => set('criteria', draft.criteria.map((item, i) => (i === index ? { ...item, minYears: event.target.value === '' ? null : Number(event.target.value) } : item)))} />
                       <label className="flex min-h-10 items-center gap-2 text-xs"><input type="checkbox" checked={criterion.isMandatory ?? true} onChange={(event) => set('criteria', draft.criteria.map((item, i) => (i === index ? { ...item, isMandatory: event.target.checked } : item)))} className="h-4 w-4 accent-purple-600" />Obrigatório</label>
                       <select className={inputClass} aria-label={`Peso do critério ${index + 1}`} value={criterion.weight} onChange={(event) => set('criteria', draft.criteria.map((item, i) => (i === index ? { ...item, weight: Number(event.target.value) } : item)))}>{[[1, 'Peso baixo'], [2, 'Peso médio'], [3, 'Peso alto']].map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
                       <span className="text-right text-sm font-semibold tabular-nums text-purple-700">{criteriaTotal ? Math.round(((Number(criterion.weight) || 0) / criteriaTotal) * 100) : 0}%</span>

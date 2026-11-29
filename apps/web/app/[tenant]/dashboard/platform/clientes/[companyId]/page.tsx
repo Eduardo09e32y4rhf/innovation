@@ -64,7 +64,7 @@ function Ficha() {
         {item && tab?.key === 'faturas' && <TabFaturas companyId={companyId} />}
         {item && tab?.key === 'usuarios' && <TabUsuarios company={item} canWrite={canWrite} />}
         {item && tab?.key === 'documentos' && <TabDocumentos companyId={companyId} />}
-        {item && tab?.key === 'suporte' && <TabSuporte companyId={companyId} canOpenQueue={role === 'DEV'} />}
+        {item && tab?.key === 'suporte' && <TabSuporte companyId={companyId} canOpenQueue={role === 'DEV' || role === 'COMERCIAL'} />}
         {item && tab?.key === 'auditoria' && <AuditoriaView companyId={companyId} />}
       </StateBlock>
       {managing && <CompanyManageModal company={managing} onClose={() => setManaging(null)} onSave={save} loading={saving} error={saveError} />}

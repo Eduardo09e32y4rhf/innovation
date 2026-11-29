@@ -890,6 +890,8 @@ export const api = {
   auth: {
     issueResetCode: (userId: string) => request<{ code: string; expiresAt: string }>('/auth/password-reset/issue-code', { method: 'POST', body: { userId } }),
     verifyEmail: (token: string) => request<{ verified: boolean }>('/auth/verify-email', { method: 'POST', body: { token } }),
+    verifyEmailCode: (code: string) => request<{ verified: boolean }>('/auth/verify-email-code', { method: 'POST', body: { code } }),
+    resendVerification: () => request<{ sent: boolean; alreadyVerified?: boolean }>('/auth/resend-verification', { method: 'POST' }),
     refresh: () => request<{ access_token: string }>('/auth/refresh', { method: 'POST' }),
     verifyMfa: (mfaToken: string, code?: string, recoveryCode?: string) => request<any>('/auth/mfa/verify', { method: 'POST', body: { mfaToken, code: code || undefined, recoveryCode: recoveryCode || undefined } }),
     mfaStatus: () => request<{ enabled: boolean; enabledAt?: string; required: boolean; recoveryCodesLeft: number }>('/auth/mfa/status'),

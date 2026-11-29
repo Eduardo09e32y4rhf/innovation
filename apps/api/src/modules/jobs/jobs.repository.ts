@@ -66,6 +66,20 @@ export class JobsRepository {
     return this.prisma.application.groupBy({ by: ['jobId', 'status'], where: { companyId }, _count: true });
   }
 
+  applicationMatchCountsByJob(companyId: string) {
+    return this.prisma.application.groupBy({ by: ['jobId', 'matchingFit'], where: { companyId }, _count: true });
+  }
+
+  async applicationIdsForRescore(companyId: string, jobId: string, afterId?: string, take = 500) {
+    const rows = await this.prisma.application.findMany({
+      where: { companyId, jobId, ...(afterId ? { id: { gt: afterId } } : {}) },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+      take,
+    });
+    return rows.map(({ id }) => id);
+  }
+
   find(companyId: string, id: string) {
     return this.prisma.job.findFirst({
       where: { companyId, id },
@@ -310,6 +324,11 @@ export class JobsRepository {
           stageId: stage?.id,
           stageMovedAt: new Date(),
           score: extra.score,
+          postalCode: typeof data.postalCode === 'string' ? data.postalCode.replace(/\D/g, '').slice(0, 8) : null,
+          salaryExpectation: data.salaryExpectation !== undefined && data.salaryExpectation !== null ? data.salaryExpectation : null,
+          availableFrom: data.availableFrom ? new Date(data.availableFrom) : null,
+          yearsExperience: data.yearsExperience ?? null,
+          reportedSkills: Array.isArray(data.reportedSkills) ? data.reportedSkills.map((skill: unknown) => String(skill).trim().slice(0, 80)).filter(Boolean).slice(0, 40) : [],
           knockedOut: extra.knockedOut,
           knockoutReason: extra.knockoutReason,
           rejectionReason: null,
